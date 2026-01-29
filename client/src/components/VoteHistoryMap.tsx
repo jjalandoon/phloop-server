@@ -362,12 +362,11 @@ export default function VoteHistoryMap() {
       {/* Map container */}
       <div ref={mapContainer} className="w-full h-full" />
 
-      {/* Controls overlay */}
-      <div className="absolute top-2 left-2 z-10 flex flex-col gap-2">
-        {/* Expand/Collapse button */}
+      {/* Clean controls - minimal overlay */}
+      <div className="absolute top-4 right-4 z-10">
         <button
           onClick={toggleMapSize}
-          className="bg-white hover:bg-gray-100 text-gray-800 p-2 rounded shadow-md transition-colors"
+          className="bg-white/90 backdrop-blur-sm hover:bg-white text-gray-800 p-3 rounded-xl shadow-lg transition-all hover:scale-105"
           title={isMapExpanded ? 'Minimize map' : 'Expand map'}
         >
           {isMapExpanded ? (
@@ -400,90 +399,9 @@ export default function VoteHistoryMap() {
             </svg>
           )}
         </button>
-
-        {/* Status badge - shows what's loaded */}
-        <div className="bg-white bg-opacity-95 px-3 py-2 rounded shadow-md max-w-xs">
-          <div className="text-xs space-y-1">
-            <div className="font-semibold text-gray-800 mb-1">Map Status:</div>
-            <div className="text-gray-700">
-              📍 Votes: {history.features.length}
-            </div>
-            <div className="text-gray-700">
-              🎯 Checkpoints: {checkpoints.features.length}
-              {checkpoints.features.length > 0 && ` (${completedIds.size} done)`}
-            </div>
-            {currentPosition && (
-              <div className="text-gray-700">
-                📌 Position: {currentPosition.coordinates[0].toFixed(4)}, {currentPosition.coordinates[1].toFixed(4)}
-              </div>
-            )}
-            {nextCheckpoint && (
-              <div className="text-blue-700 font-semibold">
-                → Next: #{nextCheckpoint.order} {nextCheckpoint.name}
-              </div>
-            )}
-            {checkpoints.features.length === 0 && !isLoading && (
-              <div className="text-amber-600 text-xs mt-1">
-                ⚠️ No checkpoints (run seed script)
-              </div>
-            )}
-          </div>
-        </div>
       </div>
 
-      {/* Legend */}
-      {!isMapExpanded && (
-        <div className="absolute bottom-2 left-2 bg-white bg-opacity-95 px-3 py-2 rounded shadow-md text-xs">
-          <div className="font-semibold text-gray-800 mb-2">Legend:</div>
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-red-500 border-2 border-white"></div>
-              <span className="text-gray-700">Current Position</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-white border-2 border-blue-600"></div>
-              <span className="text-gray-700">Checkpoints</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-gray-300 border-2 border-gray-500"></div>
-              <span className="text-gray-700">Completed</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-1 bg-red-500 rounded-full"></div>
-              <span className="text-gray-700">Vote Path</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-0.5 border-t-2 border-dashed border-blue-800"></div>
-              <span className="text-gray-700">Planned Route</span>
-            </div>
-          </div>
-        </div>
-      )}
 
-      {/* Expanded view info panel */}
-      {isMapExpanded && history.features.length > 0 && (
-        <div className="absolute top-2 right-2 bg-white bg-opacity-95 px-4 py-3 rounded shadow-md max-w-xs">
-          <div className="text-sm font-semibold text-gray-700 mb-2">Recent Votes</div>
-          <div className="space-y-2 max-h-40 overflow-y-auto">
-            {history.features.slice(-5).reverse().map((feature, idx) => (
-              <div key={idx} className="text-xs border-b border-gray-200 pb-2">
-                <div className="font-medium text-gray-800">
-                  {feature.properties.winningLabel}
-                </div>
-                <div className="text-gray-600">
-                  {feature.properties.totalVotes} vote
-                  {feature.properties.totalVotes !== 1 ? 's' : ''} •{' '}
-                  {feature.properties.totalVoters} voter
-                  {feature.properties.totalVoters !== 1 ? 's' : ''}
-                </div>
-                <div className="text-gray-500">
-                  {new Date(feature.properties.cycleEndTime).toLocaleTimeString()}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
