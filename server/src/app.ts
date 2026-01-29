@@ -6,6 +6,89 @@ import { registerRoutes } from './routes/index.js';
 import { registerServices } from './services/index.js';
 import type { ClientToServerEvents, ServerToClientEvents } from './types/socket.js';
 
+interface LastKnownLocation {
+  pano?: string;
+  heading?: string;
+  coordinates?: {
+    lat: string;
+    lng: string;
+  };
+}
+
+export async function getLastKnownLocation(
+  app: FastifyInstance
+): Promise<LastKnownLocation> {
+  // Try to get last location from vote history
+  if (app.voteHistoryService) {
+    try {
+      const recentHistory = await app.voteHistoryService.getRecentVoteHistory(1, 0);
+
+      if (recentHistory.length > 0) {
+        const lastVote = recentHistory[0];
+        const [lng, lat] = lastVote.toLocation.coordinates.coordinates;
+
+        app.log.info(
+          {
+            pano: lastVote.toLocation.panoId,
+            heading: lastVote.toLocation.heading,
+            coordinates: { lat, lng },
+          },
+          'Found last location from vote history'
+        );
+
+        return {
+          pano: lastVote.toLocation.panoId,
+          heading: lastVote.toLocation.heading.toString(),
+          coordinates: {
+            lat: lat.toString(),
+            lng: lng.toString(),
+          },
+        };
+      }
+
+      app.log.info('No vote history found');
+    } catch (error) {
+      app.log.error({ error }, 'Failed to query vote history');
+    }
+  }
+
+  // Fallback: get first checkpoint
+  if (app.checkpointService) {
+    try {
+      const firstCheckpoint = await app.checkpointService.getCheckpointByOrder(1);
+
+      if (firstCheckpoint) {
+        const [lng, lat] = firstCheckpoint.location.coordinates;
+
+        app.log.info(
+          {
+            checkpoint: firstCheckpoint.name,
+            coordinates: { lat, lng },
+            panoId: firstCheckpoint.panoId,
+          },
+          'Using first checkpoint as starting location'
+        );
+
+        return {
+          pano: firstCheckpoint.panoId,
+          coordinates: {
+            lat: lat.toString(),
+            lng: lng.toString(),
+          },
+        };
+      }
+
+      app.log.warn('No checkpoints found in database');
+    } catch (error) {
+      app.log.error({ error }, 'Failed to query checkpoints');
+    }
+  }
+
+  throw new Error(
+    'Cannot determine starting location: no vote history and no checkpoints found'
+  );
+}
+
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
     logger: {
