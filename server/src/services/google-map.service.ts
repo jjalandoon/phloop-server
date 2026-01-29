@@ -388,6 +388,9 @@ export class GoogleMapService {
 
         try {
           // Get the new path elements
+          if (!this.frame) {
+            throw new Error('Frame is not initialized');
+          }
           const newPaths = await this.frame.$$eval('path[pano]', (paths) =>
             paths.map((p) => p.getAttribute('pano')).filter(Boolean)
           );
