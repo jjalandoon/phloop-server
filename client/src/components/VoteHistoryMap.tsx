@@ -232,14 +232,33 @@ export default function VoteHistoryMap() {
 
     const source = map.current.getSource('vote-history') as maplibregl.GeoJSONSource;
     if (source) {
+      console.log('🗺️ Updating vote history on map:', {
+        segments: history.features.length,
+        data: history,
+        hasFeatures: history.features.length > 0
+      });
+
       source.setData(history);
-      console.log('🗺️ Updated vote history on map:', history.features.length, 'segments');
+
+      // Check if layer is visible
+      const layer = map.current.getLayer('vote-path-line');
+      if (layer) {
+        const visibility = map.current.getLayoutProperty('vote-path-line', 'visibility');
+        console.log('🔴 Vote path line layer:', {
+          exists: true,
+          visibility: visibility || 'visible',
+          paint: map.current.getPaintProperty('vote-path-line', 'line-color')
+        });
+      } else {
+        console.error('❌ Vote path line layer not found!');
+      }
 
       // If there are features, fit map to bounds
       if (history.features.length > 0) {
         const bounds = new maplibregl.LngLatBounds();
         history.features.forEach((feature) => {
           if (feature.geometry.type === 'LineString') {
+            console.log('📍 Line segment:', feature.geometry.coordinates);
             feature.geometry.coordinates.forEach((coord) => {
               bounds.extend(coord as [number, number]);
             });
@@ -255,6 +274,8 @@ export default function VoteHistoryMap() {
           });
         }
       }
+    } else {
+      console.error('❌ Vote history source not found!');
     }
   }, [history, isMapReady]);
 
