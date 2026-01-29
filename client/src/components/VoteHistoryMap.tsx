@@ -78,25 +78,15 @@ export default function VoteHistoryMap() {
         lineMetrics: true,
       });
 
-      // Add line layer for vote paths
+      // Add line layer for vote paths (simplified to single blue color)
       map.current.addLayer({
         id: 'vote-path-line',
         type: 'line',
         source: 'vote-history',
         paint: {
-          'line-color': [
-            'interpolate',
-            ['linear'],
-            ['line-progress'],
-            0,
-            '#FF6B35', // Start color (orange-red)
-            0.5,
-            '#F7931E', // Middle color (orange)
-            1,
-            '#FDC830', // End color (yellow)
-          ],
-          'line-width': 4,
-          'line-opacity': 0.8,
+          'line-color': '#60A5FA', // Light blue
+          'line-width': 3,
+          'line-opacity': 0.5,
         },
         layout: {
           'line-cap': 'round',
@@ -104,16 +94,17 @@ export default function VoteHistoryMap() {
         },
       });
 
-      // Add start/end markers layer
+      // Add start/end markers layer (smaller, less prominent)
       map.current.addLayer({
         id: 'vote-path-points',
         type: 'circle',
         source: 'vote-history',
         paint: {
-          'circle-radius': 6,
-          'circle-color': '#FF6B35',
-          'circle-stroke-width': 2,
+          'circle-radius': 4,
+          'circle-color': '#60A5FA',
+          'circle-stroke-width': 1,
           'circle-stroke-color': '#FFFFFF',
+          'circle-opacity': 0.6,
         },
       });
 
@@ -130,16 +121,16 @@ export default function VoteHistoryMap() {
         },
       });
 
-      // Add planned route layer (dashed blue line)
+      // Add planned route layer (dashed line, more subtle)
       map.current.addLayer({
         id: 'planned-route-line',
         type: 'line',
         source: 'planned-route',
         paint: {
-          'line-color': '#3B82F6',
-          'line-width': 3,
-          'line-dasharray': [4, 2],
-          'line-opacity': 0.7,
+          'line-color': '#1E40AF', // Darker blue
+          'line-width': 2,
+          'line-dasharray': [6, 3],
+          'line-opacity': 0.6,
         },
       });
 
@@ -152,45 +143,45 @@ export default function VoteHistoryMap() {
         },
       });
 
-      // Add checkpoint circles
+      // Add checkpoint circles (cleaner, unified blue theme)
       map.current.addLayer({
         id: 'checkpoints-base',
         type: 'circle',
         source: 'checkpoints',
         paint: {
-          'circle-radius': 14,
+          'circle-radius': 16,
           'circle-color': '#FFFFFF',
-          'circle-stroke-color': '#10B981',
+          'circle-stroke-color': '#2563EB', // Blue
           'circle-stroke-width': 3,
         },
       });
 
-      // Add checkpoint labels (numbers)
+      // Add checkpoint labels (numbers - larger and bold)
       map.current.addLayer({
         id: 'checkpoints-labels',
         type: 'symbol',
         source: 'checkpoints',
         layout: {
           'text-field': ['get', 'order'],
-          'text-size': 14,
+          'text-size': 16,
           'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'],
         },
         paint: {
-          'text-color': '#000000',
+          'text-color': '#1E40AF',
         },
       });
 
-      // Add completed checkpoints overlay (gray filter)
+      // Add completed checkpoints overlay (simplified gray)
       map.current.addLayer({
         id: 'checkpoints-completed',
         type: 'circle',
         source: 'checkpoints',
         filter: ['==', ['get', 'isCompleted'], true],
         paint: {
-          'circle-radius': 14,
-          'circle-color': '#9CA3AF',
-          'circle-opacity': 0.6,
-          'circle-stroke-color': '#6B7280',
+          'circle-radius': 16,
+          'circle-color': '#D1D5DB',
+          'circle-opacity': 0.8,
+          'circle-stroke-color': '#9CA3AF',
           'circle-stroke-width': 3,
         },
       });
@@ -204,15 +195,15 @@ export default function VoteHistoryMap() {
         },
       });
 
-      // Add current position marker (blue circle)
+      // Add current position marker (prominent red for visibility)
       map.current.addLayer({
         id: 'current-position',
         type: 'circle',
         source: 'current-position',
         paint: {
-          'circle-radius': 8,
-          'circle-color': '#3B82F6',
-          'circle-stroke-width': 2,
+          'circle-radius': 10,
+          'circle-color': '#EF4444', // Red to stand out
+          'circle-stroke-width': 3,
           'circle-stroke-color': '#FFFFFF',
         },
       });
@@ -403,17 +394,31 @@ export default function VoteHistoryMap() {
           )}
         </button>
 
-        {/* Info badge */}
-        <div className="bg-white bg-opacity-95 px-3 py-2 rounded shadow-md">
-          <div className="text-xs font-semibold text-gray-700">
-            {isLoading ? (
-              <span className="flex items-center gap-2">
-                <span className="animate-spin">⏳</span> Loading...
-              </span>
-            ) : (
-              <span>
-                {history.features.length} vote{history.features.length !== 1 ? 's' : ''}
-              </span>
+        {/* Status badge - shows what's loaded */}
+        <div className="bg-white bg-opacity-95 px-3 py-2 rounded shadow-md max-w-xs">
+          <div className="text-xs space-y-1">
+            <div className="font-semibold text-gray-800 mb-1">Map Status:</div>
+            <div className="text-gray-700">
+              📍 Votes: {history.features.length}
+            </div>
+            <div className="text-gray-700">
+              🎯 Checkpoints: {checkpoints.features.length}
+              {checkpoints.features.length > 0 && ` (${completedIds.size} done)`}
+            </div>
+            {currentPosition && (
+              <div className="text-gray-700">
+                📌 Position: {currentPosition.coordinates[0].toFixed(4)}, {currentPosition.coordinates[1].toFixed(4)}
+              </div>
+            )}
+            {nextCheckpoint && (
+              <div className="text-blue-700 font-semibold">
+                → Next: #{nextCheckpoint.order} {nextCheckpoint.name}
+              </div>
+            )}
+            {checkpoints.features.length === 0 && !isLoading && (
+              <div className="text-amber-600 text-xs mt-1">
+                ⚠️ No checkpoints (run seed script)
+              </div>
             )}
           </div>
         </div>
@@ -422,10 +427,28 @@ export default function VoteHistoryMap() {
       {/* Legend */}
       {!isMapExpanded && (
         <div className="absolute bottom-2 left-2 bg-white bg-opacity-95 px-3 py-2 rounded shadow-md text-xs">
-          <div className="font-semibold text-gray-700 mb-1">Vote Path</div>
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-1 rounded-full bg-gradient-to-r from-[#FF6B35] via-[#F7931E] to-[#FDC830]"></div>
-            <span className="text-gray-600">Oldest → Newest</span>
+          <div className="font-semibold text-gray-800 mb-2">Legend:</div>
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <div className="w-3 h-3 rounded-full bg-red-500 border-2 border-white"></div>
+              <span className="text-gray-700">Current Position</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-3 h-3 rounded-full bg-white border-2 border-blue-600"></div>
+              <span className="text-gray-700">Checkpoints</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-3 h-3 rounded-full bg-gray-300 border-2 border-gray-500"></div>
+              <span className="text-gray-700">Completed</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-0.5 bg-blue-600" style={{ opacity: 0.5 }}></div>
+              <span className="text-gray-700">Vote Path</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-0.5 border-t-2 border-dashed border-blue-800"></div>
+              <span className="text-gray-700">Planned Route</span>
+            </div>
           </div>
         </div>
       )}
