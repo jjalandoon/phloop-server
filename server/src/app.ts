@@ -25,7 +25,12 @@ export async function getLastKnownLocation(
 
       if (recentHistory.length > 0) {
         const lastVote = recentHistory[0];
-        const [lng, lat] = lastVote.toLocation.coordinates.coordinates;
+        const coords = lastVote.toLocation.coordinates.coordinates;
+        if (!coords || coords.length !== 2) {
+          app.log.warn({ coords }, 'Invalid coordinates in vote history');
+          throw new Error('Invalid coordinate data in vote history');
+        }
+        const [lng, lat] = coords;
 
         app.log.info(
           {
@@ -58,7 +63,12 @@ export async function getLastKnownLocation(
       const firstCheckpoint = await app.checkpointService.getCheckpointByOrder(1);
 
       if (firstCheckpoint) {
-        const [lng, lat] = firstCheckpoint.location.coordinates;
+        const coords = firstCheckpoint.location.coordinates;
+        if (!coords || coords.length !== 2) {
+          app.log.warn({ coords }, 'Invalid coordinates in checkpoint');
+          throw new Error('Invalid coordinate data in checkpoint');
+        }
+        const [lng, lat] = coords;
 
         app.log.info(
           {
@@ -71,6 +81,7 @@ export async function getLastKnownLocation(
 
         return {
           pano: firstCheckpoint.panoId,
+          heading: firstCheckpoint.heading?.toString(),
           coordinates: {
             lat: lat.toString(),
             lng: lng.toString(),
