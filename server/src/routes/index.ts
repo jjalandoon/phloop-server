@@ -41,8 +41,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     await app.register(routeRoutes, { prefix: '/routes' });
   }
 
-  // Socket.IO connection handler
-  app.ready().then(() => {
+  // Socket.IO connection handler (must be set up before app starts listening)
+  app.addHook('onReady', async () => {
     app.io.on('connection', async (socket) => {
       app.log.info(
         `Socket.IO client connected: ${socket.id}. Total clients: ${app.io.sockets.sockets.size}`
