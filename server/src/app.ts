@@ -139,47 +139,45 @@ export async function buildApp(): Promise<FastifyInstance> {
   await registerServices(app);
 
   app.addHook('onReady', async () => {
-    // Check if there's a cached panorama before initializing
+    // Get last known location from database
     try {
-      const hasStoredPano = await app.panoramaService.hasCurrentPanorama();
+      const lastLocation = await getLastKnownLocation(app);
 
-      if (hasStoredPano) {
-        // Get cached pano data and use it to initialize Google Maps
-        const cachedData = await app.redis.get('panorama:current');
-        if (cachedData) {
-          const parsed = JSON.parse(cachedData);
-          app.log.info(
-            { pano: parsed.pano, heading: parsed.heading },
-            'Initializing Google Maps with cached panorama'
-          );
+      if (lastLocation.pano) {
+        // Initialize with pano ID and heading
+        app.log.info(
+          { pano: lastLocation.pano, heading: lastLocation.heading },
+          'Initializing Google Maps with pano from database'
+        );
 
-          // Initialize with cached pano ID and heading
-          await app.googleMapService.initialize({
-            pano: parsed.pano,
-            heading: parsed.heading || '45',
-          });
+        await app.googleMapService.initialize({
+          pano: lastLocation.pano,
+          heading: lastLocation.heading || '45',
+        });
 
-          app.log.info({ pano: parsed.pano }, 'Google Maps initialized with cached panorama');
-        }
-      } else {
-        // No cached pano, initialize with default coordinates
-        app.log.info('No cached panorama found, initializing with default coordinates');
-        await app.googleMapService.initialize();
+        app.log.info(
+          { pano: lastLocation.pano },
+          'Google Maps initialized with pano from database'
+        );
+      } else if (lastLocation.coordinates) {
+        // Initialize with coordinates
+        app.log.info(
+          { coordinates: lastLocation.coordinates },
+          'Initializing Google Maps with coordinates from database'
+        );
 
-        // Get and save the pano ID from default coordinates
-        const { pano, heading } = await app.googleMapService.getCurrentPanoWithHeading();
-        await app.panoramaService.setCurrentPanorama(pano, heading);
-        app.log.info({ pano, heading }, 'Initialized Redis with panorama from default coordinates');
+        await app.googleMapService.initialize({
+          coordinates: lastLocation.coordinates,
+        });
+
+        app.log.info(
+          { coordinates: lastLocation.coordinates },
+          'Google Maps initialized with coordinates from database'
+        );
       }
     } catch (error) {
-      app.log.error({ error }, 'Failed to initialize Google Maps with panorama');
-      // Fallback: try initializing with defaults
-      try {
-        await app.googleMapService.initialize();
-      } catch (fallbackError) {
-        app.log.error({ error: fallbackError }, 'Failed to initialize Google Maps service');
-        throw fallbackError;
-      }
+      app.log.error({ error }, 'Failed to initialize Google Maps from database');
+      throw error;
     }
   });
 
