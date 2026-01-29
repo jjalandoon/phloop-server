@@ -174,6 +174,8 @@ export async function buildApp(): Promise<FastifyInstance> {
           { coordinates: lastLocation.coordinates },
           'Google Maps initialized with coordinates from database'
         );
+      } else {
+        throw new Error('Invalid location data: no pano or coordinates provided');
       }
     } catch (error) {
       app.log.error({ error }, 'Failed to initialize Google Maps from database');
