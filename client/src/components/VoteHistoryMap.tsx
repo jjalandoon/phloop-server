@@ -101,19 +101,7 @@ export default function VoteHistoryMap() {
         },
       });
 
-      // Add start/end markers layer (red to match)
-      map.current.addLayer({
-        id: 'vote-path-points',
-        type: 'circle',
-        source: 'vote-history',
-        paint: {
-          'circle-radius': 5,
-          'circle-color': '#EF4444',
-          'circle-stroke-width': 2,
-          'circle-stroke-color': '#FFFFFF',
-          'circle-opacity': 0.9,
-        },
-      });
+      // Removed: vote-path-points layer - just show lines, no dots
 
       // Add planned route source (will be updated with checkpoint data)
       map.current.addSource('planned-route', {
