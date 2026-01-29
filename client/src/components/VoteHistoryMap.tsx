@@ -75,18 +75,25 @@ export default function VoteHistoryMap() {
           type: 'FeatureCollection',
           features: [],
         },
-        lineMetrics: true,
       });
 
-      // Add line layer for vote paths (simplified to single blue color)
+      // Add line layer for vote paths (thick red line)
       map.current.addLayer({
         id: 'vote-path-line',
         type: 'line',
         source: 'vote-history',
         paint: {
-          'line-color': '#60A5FA', // Light blue
-          'line-width': 3,
-          'line-opacity': 0.5,
+          'line-color': '#EF4444', // Red
+          'line-width': [
+            'interpolate',
+            ['exponential', 1.5],
+            ['zoom'],
+            5, 3,    // At zoom 5, width is 3px
+            10, 5,   // At zoom 10, width is 5px
+            15, 7,   // At zoom 15, width is 7px
+            20, 10   // At zoom 20, width is 10px
+          ],
+          'line-opacity': 0.8,
         },
         layout: {
           'line-cap': 'round',
@@ -94,17 +101,17 @@ export default function VoteHistoryMap() {
         },
       });
 
-      // Add start/end markers layer (smaller, less prominent)
+      // Add start/end markers layer (red to match)
       map.current.addLayer({
         id: 'vote-path-points',
         type: 'circle',
         source: 'vote-history',
         paint: {
-          'circle-radius': 4,
-          'circle-color': '#60A5FA',
-          'circle-stroke-width': 1,
+          'circle-radius': 5,
+          'circle-color': '#EF4444',
+          'circle-stroke-width': 2,
           'circle-stroke-color': '#FFFFFF',
-          'circle-opacity': 0.6,
+          'circle-opacity': 0.9,
         },
       });
 
@@ -442,7 +449,7 @@ export default function VoteHistoryMap() {
               <span className="text-gray-700">Completed</span>
             </div>
             <div className="flex items-center gap-2">
-              <div className="w-6 h-0.5 bg-blue-600" style={{ opacity: 0.5 }}></div>
+              <div className="w-6 h-1 bg-red-500 rounded-full"></div>
               <span className="text-gray-700">Vote Path</span>
             </div>
             <div className="flex items-center gap-2">
