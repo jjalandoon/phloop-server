@@ -83,7 +83,7 @@ async function seedVoteHistory() {
     await client.connect();
 
     const db = client.db(config.mongodb.database);
-    const collection = db.collection('voteHistory');
+    const collection = db.collection('vote_history');
 
     // Clear existing test data
     await collection.deleteMany({});
