@@ -74,12 +74,9 @@ export class VoteService {
       // Get new location after moving (extract actual coordinates from iframe)
       const toCoords = await this.fastify.googleMapService.extractCurrentCoordinates();
 
-      // Save the new panorama with heading to Redis as the default
-      await this.fastify.panoramaService.setCurrentPanorama(pano, heading);
-
       this.fastify.log.info(
         { targetPano: winnerPano, newPano: pano, heading },
-        'Moved to winning direction and updated cache'
+        'Moved to winning direction'
       );
 
       // Save vote history to MongoDB (if available)
