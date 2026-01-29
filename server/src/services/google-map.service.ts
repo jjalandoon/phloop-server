@@ -1,10 +1,5 @@
 import puppeteer, { Browser, Page, Frame } from 'puppeteer';
 
-const DEFAULT_COORDINATES = {
-  lat: '18.6048306',
-  lng: '120.8551126',
-};
-
 export interface GoogleMapServiceConfig {
   apiKey: string;
   headless: boolean;
@@ -26,14 +21,10 @@ export class GoogleMapService {
   private frame: Frame | null = null;
   private directions: Direction[] = [];
   private config: GoogleMapServiceConfig;
-  private currentCoordinates: { lat: string; lng: string } = DEFAULT_COORDINATES;
+  private currentCoordinates: { lat: string; lng: string } = { lat: '0', lng: '0' };
 
   constructor(config: GoogleMapServiceConfig) {
     this.config = config;
-  }
-
-  getDefaultCoordinates(): { lat: string; lng: string } {
-    return DEFAULT_COORDINATES;
   }
 
   getCurrentCoordinates(): { lat: string; lng: string } {
@@ -173,8 +164,8 @@ export class GoogleMapService {
     heading?: string;
   }): Promise<void> {
     try {
-      // Use provided coordinates or default coordinates
-      const initCoords = options?.coordinates || DEFAULT_COORDINATES;
+      // Use provided coordinates or current coordinates
+      const initCoords = options?.coordinates || this.currentCoordinates;
       this.currentCoordinates = initCoords;
 
       if (options?.pano) {
@@ -675,14 +666,6 @@ export class GoogleMapService {
         `Failed to load coordinates: ${error instanceof Error ? error.message : 'Unknown error'}`
       );
     }
-  }
-
-  async loadDefaultCoordinates(): Promise<{ pano: string; heading: string }> {
-    console.log('Loading default coordinates');
-    return await this.loadCoordinates(
-      DEFAULT_COORDINATES.lat,
-      DEFAULT_COORDINATES.lng
-    );
   }
 
   async terminate(): Promise<void> {
