@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phloop WebSocket Voting Test Client</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        .connected {
+            background: #d4edda;
+            color: #155724;
+        }
+        .disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .log {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+            margin: 20px 0;
+        }
+        .log-entry {
+            margin: 5px 0;
+            padding: 5px;
+            border-left: 3px solid #007bff;
+            padding-left: 10px;
+        }
+        .log-entry.error {
+            border-left-color: #dc3545;
+            background: #f8d7da;
+        }
+        .log-entry.success {
+            border-left-color: #28a745;
+            background: #d4edda;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+        input {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            width: 300px;
+        }
+        .choices {
+            margin: 20px 0;
+        }
+        .choice-btn {
+            display: block;
+            width: 100%;
+            text-align: left;
+            margin: 5px 0;
+            background: #28a745;
+        }
+        .choice-btn:hover {
+            background: #218838;
+        }
+        .choice-btn:disabled {
+            background: #6c757d;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Phloop WebSocket Voting Test Client</h1>
+
+        <div>
+            <input type="text" id="wsUrl" value="ws://localhost:3000" placeholder="WebSocket URL">
+            <button id="connectBtn" onclick="connect()">Connect</button>
+            <button id="disconnectBtn" onclick="disconnect()" disabled>Disconnect</button>
+        </div>
+
+        <div id="status" class="status disconnected">Disconnected</div>
+
+        <div class="choices">
+            <h3>Current Voting Choices:</h3>
+            <div id="choices">Waiting for vote cycle...</div>
+        </div>
+
+        <div>
+            <h3>Manual Vote (for testing):</h3>
+            <input type="text" id="panoInput" placeholder="Enter pano ID">
+            <button onclick="sendVote()" id="voteBtn" disabled>Send Vote</button>
+        </div>
+
+        <h3>Message Log:</h3>
+        <div class="log" id="log"></div>
+    </div>
+
+    <script>
+        let ws = null;
+        let hasVoted = false;
+
+        function addLog(message, type = 'info') {
+            const log = document.getElementById('log');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        function updateStatus(connected) {
+            const status = document.getElementById('status');
+            status.className = connected ? 'status connected' : 'status disconnected';
+            status.textContent = connected ? 'Connected' : 'Disconnected';
+
+            document.getElementById('connectBtn').disabled = connected;
+            document.getElementById('disconnectBtn').disabled = !connected;
+            document.getElementById('voteBtn').disabled = !connected;
+        }
+
+        function connect() {
+            const url = document.getElementById('wsUrl').value;
+            addLog(`Connecting to ${url}...`);
+
+            ws = new WebSocket(url);
+
+            ws.onopen = () => {
+                addLog('WebSocket connection established', 'success');
+                updateStatus(true);
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    addLog(`Received: ${JSON.stringify(data, null, 2)}`);
+
+                    switch(data.type) {
+                        case 'connected':
+                            addLog('Server acknowledged connection', 'success');
+                            break;
+
+                        case 'vote_cycle':
+                            addLog('New vote cycle started!', 'success');
+                            hasVoted = false; // Reset vote flag for new cycle
+                            displayChoices(data.data.directions);
+                            break;
+
+                        case 'vote_success':
+                            addLog(`Vote accepted for ${data.pano}`, 'success');
+                            hasVoted = true;
+                            break;
+
+                        case 'vote_error':
+                            addLog(`Vote rejected: ${data.message}`, 'error');
+                            break;
+
+                        case 'error':
+                            addLog(`Error: ${data.message}`, 'error');
+                            break;
+                    }
+                } catch (e) {
+                    addLog(`Error parsing message: ${e.message}`, 'error');
+                }
+            };
+
+            ws.onerror = (error) => {
+                addLog('WebSocket error occurred', 'error');
+                console.error('WebSocket error:', error);
+            };
+
+            ws.onclose = () => {
+                addLog('WebSocket connection closed', 'error');
+                updateStatus(false);
+                ws = null;
+            };
+        }
+
+        function disconnect() {
+            if (ws) {
+                ws.close();
+                ws = null;
+                updateStatus(false);
+            }
+        }
+
+        function displayChoices(directions) {
+            const choicesDiv = document.getElementById('choices');
+            choicesDiv.innerHTML = '';
+
+            if (!directions || directions.length === 0) {
+                choicesDiv.innerHTML = '<p>No choices available</p>';
+                return;
+            }
+
+            directions.forEach(direction => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn';
+                btn.textContent = `${direction.label} (${direction.pano})`;
+                btn.disabled = hasVoted;
+                btn.onclick = () => {
+                    if (!hasVoted) {
+                        sendVoteForPano(direction.pano);
+                    }
+                };
+                choicesDiv.appendChild(btn);
+            });
+        }
+
+        function sendVoteForPano(pano) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                addLog('Not connected to server', 'error');
+                return;
+            }
+
+            const message = {
+                type: 'vote',
+                pano: pano
+            };
+
+            addLog(`Sending vote: ${JSON.stringify(message)}`);
+            ws.send(JSON.stringify(message));
+        }
+
+        function sendVote() {
+            const pano = document.getElementById('panoInput').value.trim();
+            if (!pano) {
+                addLog('Please enter a pano ID', 'error');
+                return;
+            }
+            sendVoteForPano(pano);
+        }
+
+        // Keyboard shortcut: Enter to send vote
+        document.getElementById('panoInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                sendVote();
+            }
+        });
+
+        addLog('Test client ready. Click Connect to start.');
+    </script>
+</body>
+</html>

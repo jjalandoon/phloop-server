@@ -1,0 +1,44 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&family=Poppins:wght@500;600&display=swap');
+
+@import "tailwindcss";
+
+@theme {
+  --color-sunset-orange: #FF6B35;
+  --color-golden-yellow: #F7931E;
+  --color-tropical-teal: #00B4D8;
+  --color-ocean-blue: #0077B6;
+  --color-palm-green: #2D6A4F;
+  --color-bamboo: #8B9556;
+  --color-warm-sand: #F4E8C1;
+  --color-tropical-night: #1A2634;
+
+  --animate-wave: wave 3s ease-in-out infinite;
+  --animate-float-gentle: float-gentle 4s ease-in-out infinite;
+  --animate-slide-down: slide-down 0.3s ease-out;
+}
+
+@keyframes wave {
+  0%, 100% { transform: translateX(0) translateY(0); }
+  50% { transform: translateX(5px) translateY(-5px); }
+}
+
+@keyframes float-gentle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes slide-down {
+  0% { transform: translate(-50%, -100%); opacity: 0; }
+  100% { transform: translate(-50%, 0); opacity: 1; }
+}
+
+body {
+  font-family: 'Nunito', sans-serif;
+  margin: 0;
+  padding: 0;
+  background: linear-gradient(135deg, #1A2634 0%, #2D4654 100%);
+}
+
+h1, h2, h3, button {
+  font-family: 'Poppins', sans-serif;
+}

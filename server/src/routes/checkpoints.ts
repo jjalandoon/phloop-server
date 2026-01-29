@@ -1,0 +1,144 @@
+import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
+
+export default async function checkpointRoutes(app: FastifyInstance): Promise<void> {
+  // Check if MongoDB is available
+  const isMongoAvailable = () => {
+    if (!app.databaseService?.isAvailable()) {
+      throw app.httpErrors.serviceUnavailable('MongoDB is not configured');
+    }
+  };
+
+  /**
+   * GET /checkpoints
+   * Get all active checkpoints in GeoJSON format for MapLibre
+   */
+  app.route({
+    method: 'GET',
+    url: '/',
+    handler: async (_request: FastifyRequest, reply: FastifyReply) => {
+      isMongoAvailable();
+
+      const geojson = await app.checkpointService.getCheckpointsGeoJSON();
+
+      return reply.code(200).send(geojson);
+    },
+  });
+
+  /**
+   * GET /checkpoints/:order
+   * Get a specific checkpoint by order number
+   */
+  app.route({
+    method: 'GET',
+    url: '/:order',
+    handler: async (
+      request: FastifyRequest<{ Params: { order: string } }>,
+      reply: FastifyReply
+    ) => {
+      isMongoAvailable();
+
+      const order = parseInt(request.params.order, 10);
+      if (isNaN(order)) {
+        return reply.code(400).send({ error: 'Invalid order number' });
+      }
+
+      const checkpoint = await app.checkpointService.getCheckpointByOrder(order);
+
+      if (!checkpoint) {
+        return reply.code(404).send({ error: 'Checkpoint not found' });
+      }
+
+      return reply.code(200).send(checkpoint);
+    },
+  });
+
+  /**
+   * POST /checkpoints
+   * Create a new checkpoint
+   */
+  app.route({
+    method: 'POST',
+    url: '/',
+    handler: async (
+      request: FastifyRequest<{
+        Body: {
+          name: string;
+          description?: string;
+          order: number;
+          longitude: number;
+          latitude: number;
+          panoId?: string;
+          heading?: number;
+          region?: string;
+          isActive?: boolean;
+          metadata?: Record<string, unknown>;
+        };
+      }>,
+      reply: FastifyReply
+    ) => {
+      isMongoAvailable();
+
+      const { name, description, order, longitude, latitude, panoId, heading, region, isActive, metadata } = request.body;
+
+      if (!name || order === undefined || longitude === undefined || latitude === undefined) {
+        return reply.code(400).send({
+          error: 'Missing required fields: name, order, longitude, latitude',
+        });
+      }
+
+      const checkpoint = await app.checkpointService.createCheckpoint({
+        name,
+        description,
+        order,
+        location: {
+          type: 'Point',
+          coordinates: [longitude, latitude],
+        },
+        panoId,
+        heading,
+        region,
+        isActive: isActive !== undefined ? isActive : true,
+        metadata,
+      });
+
+      return reply.code(201).send(checkpoint);
+    },
+  });
+
+  /**
+   * GET /checkpoints/nearest/:lng/:lat
+   * Find the nearest checkpoint to given coordinates
+   */
+  app.route({
+    method: 'GET',
+    url: '/nearest/:lng/:lat',
+    handler: async (
+      request: FastifyRequest<{ Params: { lng: string; lat: string }; Querystring: { maxDistance?: string } }>,
+      reply: FastifyReply
+    ) => {
+      isMongoAvailable();
+
+      const longitude = parseFloat(request.params.lng);
+      const latitude = parseFloat(request.params.lat);
+      const maxDistance = request.query.maxDistance
+        ? parseInt(request.query.maxDistance, 10)
+        : 1000;
+
+      if (isNaN(longitude) || isNaN(latitude)) {
+        return reply.code(400).send({ error: 'Invalid coordinates' });
+      }
+
+      const checkpoint = await app.checkpointService.findNearestCheckpoint(
+        longitude,
+        latitude,
+        maxDistance
+      );
+
+      if (!checkpoint) {
+        return reply.code(404).send({ error: 'No checkpoint found within range' });
+      }
+
+      return reply.code(200).send(checkpoint);
+    },
+  });
+}
