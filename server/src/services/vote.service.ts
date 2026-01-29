@@ -152,6 +152,45 @@ export class VoteService {
           });
 
           this.fastify.log.info('Vote history update broadcast to all clients');
+
+          // Emit current position update
+          this.fastify.io.emit('current_position_update', {
+            panoId: pano,
+            coordinates: toCoordinates,
+            heading: parseFloat(heading),
+            timestamp: cycleEndTime.toISOString(),
+          });
+
+          // Check proximity to checkpoints (if proximity service is available)
+          if (this.fastify.checkpointProximityService) {
+            try {
+              // Use a default session ID for now (could be per-connection later)
+              const sessionId = 'global-session';
+
+              const reachedCheckpoints = await this.fastify.checkpointProximityService.checkProximityToCheckpoints(
+                toCoordinates,
+                sessionId
+              );
+
+              // Emit checkpoint_reached event for each newly reached checkpoint
+              for (const checkpoint of reachedCheckpoints) {
+                this.fastify.io.emit('checkpoint_reached', {
+                  checkpointId: checkpoint.checkpointId.toString(),
+                  order: checkpoint.order,
+                  name: checkpoint.name,
+                  timestamp: cycleEndTime.toISOString(),
+                  distance: checkpoint.distance,
+                });
+
+                this.fastify.log.info(
+                  { checkpoint: checkpoint.name, order: checkpoint.order, distance: checkpoint.distance },
+                  'Checkpoint reached - notified all clients'
+                );
+              }
+            } catch (error) {
+              this.fastify.log.error({ err: error }, 'Failed to check checkpoint proximity');
+            }
+          }
         } catch (error) {
           this.fastify.log.error({ error }, 'Failed to save vote history to MongoDB');
         }

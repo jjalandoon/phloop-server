@@ -2,11 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useVoteHistory } from '../hooks/useVoteHistory';
+import { useCheckpoints } from '../hooks/useCheckpoints';
+import { useCurrentPosition } from '../hooks/useCurrentPosition';
+import type { GeoJSONPoint, GeoJSONLineString } from '../types/geojson';
 
 export default function VoteHistoryMap() {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const { history, isLoading } = useVoteHistory();
+  const { checkpoints, completedIds, nextCheckpoint } = useCheckpoints();
+  const { currentPosition, previousPosition } = useCurrentPosition();
   const [isMapExpanded, setIsMapExpanded] = useState(false);
   const [isMapReady, setIsMapReady] = useState(false);
 
@@ -112,6 +117,106 @@ export default function VoteHistoryMap() {
         },
       });
 
+      // Add planned route source (will be updated with checkpoint data)
+      map.current.addSource('planned-route', {
+        type: 'geojson',
+        data: {
+          type: 'Feature',
+          geometry: {
+            type: 'LineString',
+            coordinates: [],
+          },
+          properties: {},
+        },
+      });
+
+      // Add planned route layer (dashed blue line)
+      map.current.addLayer({
+        id: 'planned-route-line',
+        type: 'line',
+        source: 'planned-route',
+        paint: {
+          'line-color': '#3B82F6',
+          'line-width': 3,
+          'line-dasharray': [4, 2],
+          'line-opacity': 0.7,
+        },
+      });
+
+      // Add checkpoints source
+      map.current.addSource('checkpoints', {
+        type: 'geojson',
+        data: {
+          type: 'FeatureCollection',
+          features: [],
+        },
+      });
+
+      // Add checkpoint circles
+      map.current.addLayer({
+        id: 'checkpoints-base',
+        type: 'circle',
+        source: 'checkpoints',
+        paint: {
+          'circle-radius': 14,
+          'circle-color': '#FFFFFF',
+          'circle-stroke-color': '#10B981',
+          'circle-stroke-width': 3,
+        },
+      });
+
+      // Add checkpoint labels (numbers)
+      map.current.addLayer({
+        id: 'checkpoints-labels',
+        type: 'symbol',
+        source: 'checkpoints',
+        layout: {
+          'text-field': ['get', 'order'],
+          'text-size': 14,
+          'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'],
+        },
+        paint: {
+          'text-color': '#000000',
+        },
+      });
+
+      // Add completed checkpoints overlay (gray filter)
+      map.current.addLayer({
+        id: 'checkpoints-completed',
+        type: 'circle',
+        source: 'checkpoints',
+        filter: ['==', ['get', 'isCompleted'], true],
+        paint: {
+          'circle-radius': 14,
+          'circle-color': '#9CA3AF',
+          'circle-opacity': 0.6,
+          'circle-stroke-color': '#6B7280',
+          'circle-stroke-width': 3,
+        },
+      });
+
+      // Add current position source
+      map.current.addSource('current-position', {
+        type: 'geojson',
+        data: {
+          type: 'FeatureCollection',
+          features: [],
+        },
+      });
+
+      // Add current position marker (blue circle)
+      map.current.addLayer({
+        id: 'current-position',
+        type: 'circle',
+        source: 'current-position',
+        paint: {
+          'circle-radius': 8,
+          'circle-color': '#3B82F6',
+          'circle-stroke-width': 2,
+          'circle-stroke-color': '#FFFFFF',
+        },
+      });
+
       // Mark map as ready
       setIsMapReady(true);
     });
@@ -154,6 +259,95 @@ export default function VoteHistoryMap() {
       }
     }
   }, [history, isMapReady]);
+
+  // Update checkpoints on map when checkpoint data changes
+  useEffect(() => {
+    if (!map.current || !isMapReady) return;
+
+    const source = map.current.getSource('checkpoints') as maplibregl.GeoJSONSource;
+    if (source && checkpoints.features.length > 0) {
+      // Update checkpoints with completion status
+      const checkpointsWithStatus = {
+        ...checkpoints,
+        features: checkpoints.features.map((feature) => ({
+          ...feature,
+          properties: {
+            ...feature.properties,
+            isCompleted: completedIds.has(feature.properties.order),
+            isNext: nextCheckpoint?.order === feature.properties.order,
+          },
+        })),
+      };
+
+      source.setData(checkpointsWithStatus);
+      console.log('📍 Updated checkpoints on map:', checkpoints.features.length);
+
+      // Calculate and update planned route through remaining checkpoints
+      const uncompletedCheckpoints = checkpoints.features
+        .filter((f) => !completedIds.has(f.properties.order))
+        .sort((a, b) => a.properties.order - b.properties.order);
+
+      if (uncompletedCheckpoints.length > 0) {
+        const plannedRoute: GeoJSONLineString = {
+          type: 'LineString',
+          coordinates: uncompletedCheckpoints.map(
+            (f) => (f.geometry as GeoJSONPoint).coordinates
+          ),
+        };
+
+        const plannedRouteSource = map.current.getSource(
+          'planned-route'
+        ) as maplibregl.GeoJSONSource;
+        if (plannedRouteSource) {
+          plannedRouteSource.setData({
+            type: 'Feature',
+            geometry: plannedRoute,
+            properties: {},
+          });
+          console.log('🗺️ Updated planned route:', uncompletedCheckpoints.length, 'checkpoints');
+        }
+      }
+    }
+  }, [checkpoints, completedIds, nextCheckpoint, isMapReady]);
+
+  // Update current position on map with animation
+  useEffect(() => {
+    if (!map.current || !isMapReady || !currentPosition) return;
+
+    const source = map.current.getSource('current-position') as maplibregl.GeoJSONSource;
+    if (source) {
+      source.setData({
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            geometry: {
+              type: 'Point',
+              coordinates: currentPosition.coordinates,
+            },
+            properties: {
+              panoId: currentPosition.panoId,
+              heading: currentPosition.heading,
+            },
+          },
+        ],
+      });
+
+      // Animate map to new position if there was a previous position
+      if (previousPosition) {
+        map.current.flyTo({
+          center: currentPosition.coordinates,
+          duration: 1500,
+          essential: true,
+        });
+      } else {
+        // Just center without animation on first position
+        map.current.setCenter(currentPosition.coordinates);
+      }
+
+      console.log('📍 Updated current position on map:', currentPosition.coordinates);
+    }
+  }, [currentPosition, previousPosition, isMapReady]);
 
   const toggleMapSize = () => {
     setIsMapExpanded(!isMapExpanded);

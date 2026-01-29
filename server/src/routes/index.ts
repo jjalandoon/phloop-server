@@ -113,6 +113,33 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
         }
       }
 
+      // Send checkpoints list (if checkpoint services are available)
+      if (app.checkpointService && app.checkpointProximityService) {
+        try {
+          const sessionId = 'global-session'; // Default session ID
+          const checkpointsGeoJSON = await app.checkpointService.getCheckpointsGeoJSON();
+          const completedOrders = await app.checkpointProximityService.getCompletedCheckpointOrders(sessionId);
+          const nextCheckpoint = await app.checkpointProximityService.getNextCheckpoint(sessionId);
+
+          socket.emit('checkpoints_list', {
+            checkpoints: checkpointsGeoJSON,
+            completedIds: completedOrders,
+            nextCheckpoint: nextCheckpoint ? {
+              name: nextCheckpoint.name,
+              order: nextCheckpoint.order,
+              coordinates: nextCheckpoint.location.coordinates as [number, number],
+            } : null,
+          });
+
+          app.log.info(
+            { checkpoints: checkpointsGeoJSON.features.length, completed: completedOrders.length },
+            'Sent checkpoints list to new client'
+          );
+        } catch (error) {
+          app.log.error({ error }, 'Failed to send checkpoints list to new client');
+        }
+      }
+
       // Handle vote events
       socket.on('vote', async (data, callback) => {
         const { pano } = data;

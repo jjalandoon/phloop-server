@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { io, Socket } from 'socket.io-client';
-import type { VoteHistoryFeature, VoteHistoryFeatureCollection } from '../types/geojson';
+import type { VoteHistoryFeature, VoteHistoryFeatureCollection, GeoJSONFeatureCollection, GeoJSONPoint } from '../types/geojson';
 
 type ConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'error';
 
@@ -27,6 +27,35 @@ interface ServerToClientEvents {
   vote_error: (data: { message: string; pano?: string }) => void;
   vote_history_update: (data: VoteHistoryFeature) => void;
   initial_history: (data: VoteHistoryFeatureCollection) => void;
+  checkpoints_list: (data: {
+    checkpoints: GeoJSONFeatureCollection<{
+      name: string;
+      description?: string;
+      order: number;
+      panoId?: string;
+      region?: string;
+      metadata?: Record<string, unknown>;
+    }>;
+    completedIds: number[];
+    nextCheckpoint: {
+      name: string;
+      order: number;
+      coordinates: [number, number];
+    } | null;
+  }) => void;
+  current_position_update: (data: {
+    panoId: string;
+    coordinates: [number, number];
+    heading: number;
+    timestamp: string;
+  }) => void;
+  checkpoint_reached: (data: {
+    checkpointId: string;
+    order: number;
+    name: string;
+    timestamp: string;
+    distance: number;
+  }) => void;
 }
 
 interface ClientToServerEvents {

@@ -11,14 +11,34 @@ export default async function checkpointRoutes(app: FastifyInstance): Promise<vo
   /**
    * GET /checkpoints
    * Get all active checkpoints in GeoJSON format for MapLibre
+   * Query params:
+   *   - sessionId: Include completion status for this session
    */
   app.route({
     method: 'GET',
     url: '/',
-    handler: async (_request: FastifyRequest, reply: FastifyReply) => {
+    handler: async (
+      request: FastifyRequest<{ Querystring: { sessionId?: string } }>,
+      reply: FastifyReply
+    ) => {
       isMongoAvailable();
 
+      const sessionId = request.query.sessionId;
+
+      // Get basic checkpoint GeoJSON
       const geojson = await app.checkpointService.getCheckpointsGeoJSON();
+
+      // If sessionId provided, include completion status
+      if (sessionId) {
+        const completedOrders = await app.checkpointProximityService.getCompletedCheckpointOrders(sessionId);
+        const nextCheckpoint = await app.checkpointProximityService.getNextCheckpoint(sessionId);
+
+        return reply.code(200).send({
+          checkpoints: geojson,
+          completedIds: completedOrders,
+          nextCheckpoint,
+        });
+      }
 
       return reply.code(200).send(geojson);
     },

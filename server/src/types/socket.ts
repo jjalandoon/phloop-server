@@ -46,6 +46,34 @@ export interface ServerToClientEvents {
     totalVotes: number;
     totalVoters: number;
   }>) => void;
+  checkpoints_list: (data: {
+    checkpoints: GeoJSONFeatureCollection<{
+      name: string;
+      description?: string;
+      order: number;
+      panoId?: string;
+      region?: string;
+    }>;
+    completedIds: number[];
+    nextCheckpoint: {
+      name: string;
+      order: number;
+      coordinates: [number, number];
+    } | null;
+  }) => void;
+  current_position_update: (data: {
+    panoId: string;
+    coordinates: [number, number];
+    heading: number;
+    timestamp: string;
+  }) => void;
+  checkpoint_reached: (data: {
+    checkpointId: string;
+    order: number;
+    name: string;
+    timestamp: string;
+    distance: number;
+  }) => void;
 }
 
 // Events sent from client to server
