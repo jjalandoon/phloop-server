@@ -40,6 +40,90 @@ export class GoogleMapService {
     return this.currentCoordinates;
   }
 
+  /**
+   * Extract actual coordinates from the Google Maps iframe
+   * This method actively queries the iframe to get the current location
+   */
+  async extractCurrentCoordinates(): Promise<{ lat: string; lng: string }> {
+    try {
+      if (!this.frame) {
+        throw new Error('Google Maps iframe not initialized');
+      }
+
+      // Inject script into iframe to use Google Maps API to get coordinates from pano ID
+      const coords = await this.frame.evaluate((apiKey) => {
+        return new Promise<{ lat: string; lng: string }>((resolve, reject) => {
+          // @ts-expect-error - window is available in browser context
+          const url = window.location.href;
+          const panoMatch = url.match(/pano=([^&]+)/);
+
+          if (!panoMatch) {
+            // Try to extract coordinates from URL if available
+            const locMatch = url.match(/location=([-\d.]+),([-\d.]+)/);
+            if (locMatch) {
+              resolve({ lat: locMatch[1], lng: locMatch[2] });
+              return;
+            }
+            reject(new Error('Could not find pano or location in URL'));
+            return;
+          }
+
+          const panoId = panoMatch[1];
+
+          // Use Google Maps JavaScript API to get coordinates from pano ID
+          // Load the API if not already loaded
+          // @ts-expect-error - google is available when Maps API is loaded
+          if (typeof google !== 'undefined' && google.maps) {
+            // @ts-expect-error - google.maps is available
+            const sv = new google.maps.StreetViewService();
+            sv.getPanorama({ pano: panoId }, (data: any, status: any) => {
+              // @ts-expect-error - google.maps is available
+              if (status === google.maps.StreetViewStatus.OK && data) {
+                const location = data.location.latLng;
+                resolve({
+                  lat: location.lat().toString(),
+                  lng: location.lng().toString(),
+                });
+              } else {
+                reject(new Error(`Failed to get pano data: ${status}`));
+              }
+            });
+          } else {
+            // Load Google Maps API dynamically
+            const script = document.createElement('script');
+            script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}`;
+            script.onload = () => {
+              // @ts-expect-error - google.maps is available after load
+              const sv = new google.maps.StreetViewService();
+              sv.getPanorama({ pano: panoId }, (data: any, status: any) => {
+                // @ts-expect-error - google.maps is available
+                if (status === google.maps.StreetViewStatus.OK && data) {
+                  const location = data.location.latLng;
+                  resolve({
+                    lat: location.lat().toString(),
+                    lng: location.lng().toString(),
+                  });
+                } else {
+                  reject(new Error(`Failed to get pano data: ${status}`));
+                }
+              });
+            };
+            script.onerror = () => reject(new Error('Failed to load Google Maps API'));
+            document.head.appendChild(script);
+          }
+        });
+      }, this.config.apiKey);
+
+      // Update the cached value
+      this.currentCoordinates = coords;
+      return coords;
+    } catch (error) {
+      console.error('Failed to extract current coordinates:', error);
+      // Return cached value as fallback
+      return this.currentCoordinates;
+    }
+  }
+
   private generateHtml(options?: {
     coordinates?: { lat: string; lng: string };
     pano?: string;

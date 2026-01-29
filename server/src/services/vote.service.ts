@@ -66,13 +66,13 @@ export class VoteService {
 
       // Get current location before moving
       const fromPanoData = await this.fastify.googleMapService.getCurrentPanoWithHeading();
-      const fromCoords = this.fastify.googleMapService.getCurrentCoordinates();
+      const fromCoords = await this.fastify.googleMapService.extractCurrentCoordinates();
 
       // moveDirection now waits for navigation to complete and returns the new pano
       const { pano, heading } = await this.fastify.googleMapService.moveDirection(winnerPano);
 
-      // Get new location after moving
-      const toCoords = this.fastify.googleMapService.getCurrentCoordinates();
+      // Get new location after moving (extract actual coordinates from iframe)
+      const toCoords = await this.fastify.googleMapService.extractCurrentCoordinates();
 
       // Save the new panorama with heading to Redis as the default
       await this.fastify.panoramaService.setCurrentPanorama(pano, heading);
