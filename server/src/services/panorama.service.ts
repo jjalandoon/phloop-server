@@ -18,8 +18,10 @@ export class PanoramaService {
 
   async getPanoramaData(): Promise<PanoramaData> {
     try {
-      const { pano, heading } = await this.fastify.googleMapService.getCurrentPanoWithHeading();
-      const coordinates = await this.fastify.googleMapService.extractCurrentCoordinates();
+      const [{ pano, heading }, coordinates] = await Promise.all([
+        this.fastify.googleMapService.getCurrentPanoWithHeading(),
+        this.fastify.googleMapService.extractCurrentCoordinates()
+      ]);
 
       return {
         pano,
