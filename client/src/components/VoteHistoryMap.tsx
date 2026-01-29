@@ -220,33 +220,13 @@ export default function VoteHistoryMap() {
 
     const source = map.current.getSource('vote-history') as maplibregl.GeoJSONSource;
     if (source) {
-      console.log('🗺️ Updating vote history on map:', {
-        segments: history.features.length,
-        data: history,
-        hasFeatures: history.features.length > 0
-      });
-
       source.setData(history);
-
-      // Check if layer is visible
-      const layer = map.current.getLayer('vote-path-line');
-      if (layer) {
-        const visibility = map.current.getLayoutProperty('vote-path-line', 'visibility');
-        console.log('🔴 Vote path line layer:', {
-          exists: true,
-          visibility: visibility || 'visible',
-          paint: map.current.getPaintProperty('vote-path-line', 'line-color')
-        });
-      } else {
-        console.error('❌ Vote path line layer not found!');
-      }
 
       // If there are features, fit map to bounds
       if (history.features.length > 0) {
         const bounds = new maplibregl.LngLatBounds();
         history.features.forEach((feature) => {
           if (feature.geometry.type === 'LineString') {
-            console.log('📍 Line segment:', feature.geometry.coordinates);
             feature.geometry.coordinates.forEach((coord) => {
               bounds.extend(coord as [number, number]);
             });
@@ -287,7 +267,6 @@ export default function VoteHistoryMap() {
       };
 
       source.setData(checkpointsWithStatus);
-      console.log('📍 Updated checkpoints on map:', checkpoints.features.length);
 
       // Calculate and update planned route through remaining checkpoints
       const uncompletedCheckpoints = checkpoints.features
@@ -311,7 +290,6 @@ export default function VoteHistoryMap() {
             geometry: plannedRoute,
             properties: {},
           });
-          console.log('🗺️ Updated planned route:', uncompletedCheckpoints.length, 'checkpoints');
         }
       }
     }
@@ -351,8 +329,6 @@ export default function VoteHistoryMap() {
         // Just center without animation on first position
         map.current.setCenter(currentPosition.coordinates);
       }
-
-      console.log('📍 Updated current position on map:', currentPosition.coordinates);
     }
   }, [currentPosition, previousPosition, isMapReady]);
 
