@@ -11,12 +11,12 @@ const testVoteHistory = [
     fromLocation: {
       panoId: 'start1',
       heading: 0,
-      coordinates: { type: 'Point', coordinates: [120.9842, 14.5995] } // Manila
+      coordinates: { type: 'Point', coordinates: [120.9800, 14.6000] } // Luneta Park area
     },
     toLocation: {
       panoId: 'dest1',
       heading: 45,
-      coordinates: { type: 'Point', coordinates: [121.0244, 14.5764] } // Makati
+      coordinates: { type: 'Point', coordinates: [120.9900, 14.5900] } // Intramuros area
     },
     votingOptions: [
       { panoId: 'dest1', label: 'Go East', heading: 45, votes: 3 },
@@ -32,12 +32,12 @@ const testVoteHistory = [
     fromLocation: {
       panoId: 'dest1',
       heading: 45,
-      coordinates: { type: 'Point', coordinates: [121.0244, 14.5764] } // Makati
+      coordinates: { type: 'Point', coordinates: [120.9900, 14.5900] } // Intramuros area
     },
     toLocation: {
       panoId: 'dest3',
       heading: 90,
-      coordinates: { type: 'Point', coordinates: [121.0553, 14.5547] } // BGC
+      coordinates: { type: 'Point', coordinates: [121.0200, 14.5700] } // Makati area
     },
     votingOptions: [
       { panoId: 'dest3', label: 'Go Southeast', heading: 90, votes: 5 },
@@ -53,12 +53,12 @@ const testVoteHistory = [
     fromLocation: {
       panoId: 'dest3',
       heading: 90,
-      coordinates: { type: 'Point', coordinates: [121.0553, 14.5547] } // BGC
+      coordinates: { type: 'Point', coordinates: [121.0200, 14.5700] } // Makati area
     },
     toLocation: {
       panoId: 'dest5',
       heading: 180,
-      coordinates: { type: 'Point', coordinates: [121.0437, 14.5339] } // Pasig
+      coordinates: { type: 'Point', coordinates: [121.0500, 14.5500] } // BGC area
     },
     votingOptions: [
       { panoId: 'dest5', label: 'Go South', heading: 180, votes: 4 },
@@ -94,9 +94,9 @@ async function seedVoteHistory() {
     console.log(`✅ Inserted ${testVoteHistory.length} test vote history records`);
 
     console.log('\n📍 Test vote path:');
-    console.log('  1. Manila → Makati');
-    console.log('  2. Makati → BGC');
-    console.log('  3. BGC → Pasig');
+    console.log('  1. Luneta Park → Intramuros');
+    console.log('  2. Intramuros → Makati');
+    console.log('  3. Makati → BGC');
     console.log('\nRefresh your client to see the red path line on the map! 🔴');
 
   } catch (error) {
