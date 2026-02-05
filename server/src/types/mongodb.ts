@@ -12,11 +12,28 @@ export interface CheckpointDocument {
   heading?: number; // Default heading for the panorama
   region?: string; // Region/province in the Philippines
   isActive: boolean; // Whether this checkpoint is currently active
+
+  // NEW FIELDS
+  type: 'landmark' | 'ferry'; // Checkpoint type
+
+  // Ferry-specific (only when type === 'ferry')
+  ferryDestination?: {
+    nextCheckpointOrder: number; // Order of destination checkpoint
+    destinationName: string; // e.g., "Calapan Port, Mindoro"
+    journeyDescription: string; // e.g., "2-hour ferry across Verde Island Passage"
+  };
+
   metadata?: {
     imageUrl?: string; // Optional image for the checkpoint
     difficulty?: 'easy' | 'medium' | 'hard';
     estimatedTime?: number; // Estimated time in minutes
     tags?: string[]; // Categories or tags
+
+    // NEW: For pre-verification
+    verifiedPanoId?: string; // Verified accessible panorama ID
+    verificationDate?: Date; // When Street View coverage was verified
+    verificationDistance?: number; // Distance in meters from requested to verified location
+
     [key: string]: unknown;
   };
   createdAt: Date;
@@ -59,28 +76,17 @@ export interface VoteHistoryDocument {
   createdAt: Date;
 }
 
-// Route progress document - tracks the accumulated route as a GeoJSON LineString
+// Route progress document - tracks loop progress for a session
 export interface RouteProgressDocument {
   _id?: ObjectId;
-  sessionId: string; // Unique session identifier
-  startTime: Date; // When the route started
-  lastUpdateTime: Date; // Last update timestamp
-  route: GeoJSONLineString; // GeoJSON LineString for MapLibre (the path taken)
-  waypoints: Array<{
-    panoId: string;
-    heading: number;
-    timestamp: Date;
-    coordinates: [number, number]; // [longitude, latitude]
-  }>;
-  currentCheckpoint?: ObjectId; // Reference to current checkpoint (if reached)
-  checkpointsReached: ObjectId[]; // Array of reached checkpoint IDs
-  totalDistance?: number; // Total distance traveled in meters
-  isActive: boolean; // Whether this route is still active
-  metadata?: {
-    startLocation?: string;
-    currentLocation?: string;
-    [key: string]: unknown;
-  };
+  sessionId: string; // "global-session" or per-user
+  currentCheckpointOrder: number; // Which checkpoint they're heading to (1-35)
+  checkpointsReached: number[]; // Array of reached checkpoint orders
+
+  lastReachedAt?: Date; // When last checkpoint was reached
+  loopStartTime: Date; // When the loop began
+  loopCompletedAt?: Date; // When loop was completed (reached checkpoint 1 again)
+
   createdAt: Date;
   updatedAt: Date;
 }
