@@ -45,6 +45,58 @@ export default async function checkpointRoutes(app: FastifyInstance): Promise<vo
   });
 
   /**
+   * GET /checkpoints/progress
+   * Get current loop progress for global session
+   */
+  app.route({
+    method: 'GET',
+    url: '/progress',
+    handler: async (_request: FastifyRequest, reply: FastifyReply) => {
+      isMongoAvailable();
+
+      const sessionId = 'global-session';
+
+      const progress =
+        await app.checkpointProgressService.getCurrentProgress(sessionId);
+      const nextCheckpoint =
+        await app.checkpointProgressService.getNextCheckpoint(sessionId);
+      const allCheckpoints = await app.checkpointService.getActiveCheckpoints();
+
+      if (!nextCheckpoint) {
+        return reply.code(404).send({ error: 'No checkpoints found' });
+      }
+
+      const currentCoords =
+        await app.googleMapService.extractCurrentCoordinates();
+      const distanceToNext =
+        await app.checkpointProgressService.getDistanceToNextCheckpoint([
+          parseFloat(currentCoords.lng),
+          parseFloat(currentCoords.lat),
+        ]);
+
+      const loopProgress =
+        (progress.checkpointsReached.length / allCheckpoints.length) * 100;
+
+      return {
+        currentCheckpoint: progress.currentCheckpointOrder,
+        totalCheckpoints: allCheckpoints.length,
+        checkpointsReached: progress.checkpointsReached,
+        distanceToNext: Math.round(distanceToNext),
+        nextCheckpoint: {
+          name: nextCheckpoint.name,
+          type: nextCheckpoint.type,
+          order: nextCheckpoint.order,
+          description: nextCheckpoint.description,
+          region: nextCheckpoint.region,
+        },
+        loopProgress: Math.round(loopProgress),
+        loopStartTime: progress.loopStartTime.toISOString(),
+        loopCompletedAt: progress.loopCompletedAt?.toISOString(),
+      };
+    },
+  });
+
+  /**
    * GET /checkpoints/:order
    * Get a specific checkpoint by order number
    */
@@ -87,6 +139,7 @@ export default async function checkpointRoutes(app: FastifyInstance): Promise<vo
           order: number;
           longitude: number;
           latitude: number;
+          type?: 'landmark' | 'ferry';
           panoId?: string;
           heading?: number;
           region?: string;
@@ -98,7 +151,7 @@ export default async function checkpointRoutes(app: FastifyInstance): Promise<vo
     ) => {
       isMongoAvailable();
 
-      const { name, description, order, longitude, latitude, panoId, heading, region, isActive, metadata } = request.body;
+      const { name, description, order, longitude, latitude, panoId, heading, region, isActive, metadata, type: checkpointType } = request.body;
 
       if (!name || order === undefined || longitude === undefined || latitude === undefined) {
         return reply.code(400).send({
@@ -114,6 +167,7 @@ export default async function checkpointRoutes(app: FastifyInstance): Promise<vo
           type: 'Point',
           coordinates: [longitude, latitude],
         },
+        type: checkpointType || 'landmark',
         panoId,
         heading,
         region,

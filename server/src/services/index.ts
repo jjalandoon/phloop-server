@@ -8,6 +8,7 @@ import { checkpointService } from './checkpoint.service.js';
 import { voteHistoryService } from './vote-history.service.js';
 import { routeProgressService } from './route-progress.service.js';
 import { checkpointProximityService } from './checkpoint-proximity.service.js';
+import { checkpointProgressService } from './checkpoint-progress.service.js';
 
 export async function registerServices(app: FastifyInstance): Promise<void> {
   app.decorate('googleMapService', googleMapService(config.googleMaps));
@@ -20,6 +21,7 @@ export async function registerServices(app: FastifyInstance): Promise<void> {
     app.decorate('checkpointService', checkpointService(app));
     app.decorate('voteHistoryService', voteHistoryService(app));
     app.decorate('routeProgressService', routeProgressService(app));
+    app.decorate('checkpointProgressService', checkpointProgressService(app));
     app.decorate('checkpointProximityService', checkpointProximityService(app));
 
     // Initialize database indexes after services are registered

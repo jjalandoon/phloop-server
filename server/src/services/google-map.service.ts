@@ -81,6 +81,7 @@ export class GoogleMapService {
             });
           } else {
             // Load Google Maps API dynamically
+            // @ts-expect-error - document is available in browser context (Puppeteer page.evaluate)
             const script = document.createElement('script');
             script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}`;
             script.onload = () => {
@@ -100,6 +101,7 @@ export class GoogleMapService {
               });
             };
             script.onerror = () => reject(new Error('Failed to load Google Maps API'));
+            // @ts-expect-error - document is available in browser context (Puppeteer page.evaluate)
             document.head.appendChild(script);
           }
         });
@@ -691,7 +693,10 @@ export class GoogleMapService {
     );
 
     // Wait for panorama to load
-    await this.page.waitForTimeout(2000);
+    await this.page.waitForNetworkIdle({ timeout: 2000 }).catch(() => {
+      // Fallback if waitForNetworkIdle times out
+    });
+    await new Promise(resolve => setTimeout(resolve, 2000));
 
     // Update internal state
     this.currentCoordinates = await this.extractCurrentCoordinates();

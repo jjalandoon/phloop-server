@@ -6,6 +6,7 @@ export interface ProximityResult {
   checkpointId: ObjectId;
   order: number;
   name: string;
+  type: 'landmark' | 'ferry';
   distance: number;
 }
 
@@ -18,84 +19,62 @@ export class CheckpointProximityService {
   }
 
   /**
-   * Check if current position is near any uncompleted checkpoints
+   * Check if current position is near the next checkpoint in sequence
    * @param coordinates [longitude, latitude]
    * @param sessionId Current session identifier
-   * @returns Array of checkpoints that were just reached
+   * @returns Array with checkpoint if reached, empty array otherwise
    */
   async checkProximityToCheckpoints(
     coordinates: [number, number],
     sessionId: string
   ): Promise<ProximityResult[]> {
     try {
-      // Get current route progress to find completed checkpoints
-      let routeProgress = await this.fastify.routeProgressService.getActiveRoute(sessionId);
+      // Get next checkpoint for this session
+      const nextCheckpoint =
+        await this.fastify.checkpointProgressService.getNextCheckpoint(sessionId);
 
-      // Create route session if it doesn't exist
-      if (!routeProgress) {
-        this.fastify.log.info({ sessionId }, 'Creating new route session');
-        routeProgress = await this.fastify.routeProgressService.createRouteSession(
-          sessionId,
-          'initial-pano', // This will be updated on first vote
-          0,
-          coordinates
-        );
-      } else {
-        // Update route with new waypoint
-        await this.fastify.routeProgressService.addWaypoint(
-          sessionId,
-          'current-pano', // This will be updated with actual pano ID
-          0,
-          coordinates
-        );
-      }
-
-      // Get all active checkpoints
-      const allCheckpoints = await this.fastify.checkpointService.getActiveCheckpoints();
-
-      if (allCheckpoints.length === 0) {
+      if (!nextCheckpoint) {
         return [];
       }
 
-      // Filter out already completed checkpoints
-      const completedIds = new Set(
-        routeProgress?.checkpointsReached?.map(id => id.toString()) || []
+      // Calculate distance to next checkpoint
+      const distance = this.calculateDistance(
+        coordinates,
+        nextCheckpoint.location.coordinates as [number, number]
       );
 
-      const uncompletedCheckpoints = allCheckpoints.filter(
-        checkpoint => !completedIds.has(checkpoint._id?.toString() || '')
-      );
+      // Check if within proximity threshold
+      if (distance <= this.PROXIMITY_THRESHOLD_METERS) {
+        // Check if this checkpoint was already reached
+        const progress =
+          await this.fastify.checkpointProgressService.getCurrentProgress(sessionId);
+        const alreadyReached = progress.checkpointsReached.includes(nextCheckpoint.order);
 
-      // Check distance to each uncompleted checkpoint
-      const reachedCheckpoints: ProximityResult[] = [];
-
-      for (const checkpoint of uncompletedCheckpoints) {
-        const distance = this.calculateDistance(
-          coordinates,
-          checkpoint.location.coordinates as [number, number]
-        );
-
-        if (distance <= this.PROXIMITY_THRESHOLD_METERS) {
-          reachedCheckpoints.push({
-            checkpointId: checkpoint._id!,
-            order: checkpoint.order,
-            name: checkpoint.name,
-            distance,
-          });
-
-          // Mark checkpoint as reached in route progress
-          await this.fastify.routeProgressService.reachCheckpoint(
+        // Only return if not already reached
+        if (!alreadyReached) {
+          // Mark as reached
+          await this.fastify.checkpointProgressService.markCheckpointReached(
             sessionId,
-            checkpoint._id!
+            nextCheckpoint.order
           );
 
           this.fastify.log.info(
-            `📍 Checkpoint ${checkpoint.order} "${checkpoint.name}" reached! Distance: ${distance.toFixed(2)}m`
+            `📍 Checkpoint ${nextCheckpoint.order} "${nextCheckpoint.name}" reached! Distance: ${distance.toFixed(2)}m`
           );
+
+          return [
+            {
+              checkpointId: nextCheckpoint._id!,
+              order: nextCheckpoint.order,
+              name: nextCheckpoint.name,
+              type: nextCheckpoint.type,
+              distance,
+            },
+          ];
         }
       }
 
-      return reachedCheckpoints;
+      return [];
     } catch (error) {
       this.fastify.log.error({ err: error }, 'Error checking checkpoint proximity');
       return [];
@@ -130,30 +109,42 @@ export class CheckpointProximityService {
   }
 
   /**
-   * Get the next uncompleted checkpoint for a session
+   * Check if near a ferry checkpoint
+   * @param coordinates - Current coordinates [longitude, latitude]
+   * @param proximityMeters - Proximity threshold in meters (default: 100m)
+   * @returns Ferry checkpoint if within proximity, null otherwise
+   */
+  async isNearFerryCheckpoint(
+    coordinates: [number, number],
+    proximityMeters: number = 100
+  ): Promise<CheckpointDocument | null> {
+    const [longitude, latitude] = coordinates;
+
+    const result = await this.fastify.databaseService.checkpoints.findOne({
+      type: 'ferry',
+      isActive: true,
+      location: {
+        $near: {
+          $geometry: {
+            type: 'Point',
+            coordinates: [longitude, latitude],
+          },
+          $maxDistance: proximityMeters,
+        },
+      },
+    });
+
+    return result;
+  }
+
+  /**
+   * Get the next checkpoint for a session (delegates to CheckpointProgressService)
    * @param sessionId Current session identifier
-   * @returns Next checkpoint or null if all completed
+   * @returns Next checkpoint or null if none
    */
   async getNextCheckpoint(sessionId: string): Promise<CheckpointDocument | null> {
     try {
-      const routeProgress = await this.fastify.routeProgressService.getActiveRoute(sessionId);
-      const allCheckpoints = await this.fastify.checkpointService.getActiveCheckpoints();
-
-      if (allCheckpoints.length === 0) {
-        return null;
-      }
-
-      // Get completed checkpoint IDs
-      const completedIds = new Set(
-        routeProgress?.checkpointsReached?.map(id => id.toString()) || []
-      );
-
-      // Find first uncompleted checkpoint (by order)
-      const nextCheckpoint = allCheckpoints.find(
-        checkpoint => !completedIds.has(checkpoint._id?.toString() || '')
-      );
-
-      return nextCheckpoint || null;
+      return await this.fastify.checkpointProgressService.getNextCheckpoint(sessionId);
     } catch (error) {
       this.fastify.log.error({ err: error }, 'Error getting next checkpoint');
       return null;
@@ -167,20 +158,9 @@ export class CheckpointProximityService {
    */
   async getCompletedCheckpointOrders(sessionId: string): Promise<number[]> {
     try {
-      const routeProgress = await this.fastify.routeProgressService.getActiveRoute(sessionId);
-
-      if (!routeProgress || routeProgress.checkpointsReached.length === 0) {
-        return [];
-      }
-
-      // Fetch checkpoint documents to get order numbers
-      const checkpoints = await this.fastify.databaseService.checkpoints
-        .find({
-          _id: { $in: routeProgress.checkpointsReached }
-        })
-        .toArray();
-
-      return checkpoints.map(cp => cp.order).sort((a, b) => a - b);
+      const progress =
+        await this.fastify.checkpointProgressService.getCurrentProgress(sessionId);
+      return progress.checkpointsReached.sort((a, b) => a - b);
     } catch (error) {
       this.fastify.log.error({ err: error }, 'Error getting completed checkpoint orders');
       return [];

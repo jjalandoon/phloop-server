@@ -10,8 +10,9 @@
     "start": "node dist/index.js",
     "lint": "eslint src --ext .ts",
     "format": "prettier --write \"src/**/*.ts\"",
-    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
-    "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "seed:checkpoints": "node dist/scripts/seed-checkpoints.js",
     "seed:philippines-loop": "node dist/scripts/seed-philippines-loop.js",
     "verify:checkpoints": "node dist/scripts/verify-checkpoints.js"
@@ -41,11 +42,15 @@
     "@types/node": "^25.0.9",
     "@typescript-eslint/eslint-plugin": "^8.53.0",
     "@typescript-eslint/parser": "^8.53.0",
+    "@vitest/coverage-v8": "^4.0.18",
     "eslint": "^9.39.2",
+    "ioredis-mock": "^8.13.1",
     "jest": "^29.7.0",
+    "mongodb-memory-server": "^11.0.1",
     "prettier": "^3.8.0",
     "tsx": "^4.21.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.18"
   },
   "engines": {
     "node": ">=20.0.0"

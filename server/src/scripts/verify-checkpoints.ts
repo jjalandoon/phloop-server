@@ -59,7 +59,7 @@ async function verifyCheckpointCoverage(
 
   try {
     const response = await fetch(url);
-    const data = await response.json();
+    const data = await response.json() as any;
 
     if (data.status === 'OK') {
       const distance = calculateDistance(

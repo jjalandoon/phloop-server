@@ -5,10 +5,10 @@ import type { FastifyInstance } from 'fastify';
 describe('CheckpointProgressService', () => {
   let service: CheckpointProgressService;
   let mockFastify: Partial<FastifyInstance>;
-  let mockRouteProgressCollection: any;
+  let mockLoopProgressCollection: any;
 
   beforeEach(() => {
-    mockRouteProgressCollection = {
+    mockLoopProgressCollection = {
       findOne: vi.fn(),
       updateOne: vi.fn(),
       insertOne: vi.fn(),
@@ -16,7 +16,7 @@ describe('CheckpointProgressService', () => {
 
     mockFastify = {
       databaseService: {
-        routeProgress: mockRouteProgressCollection,
+        loopProgress: mockLoopProgressCollection,
       } as any,
     };
 
@@ -35,19 +35,19 @@ describe('CheckpointProgressService', () => {
         updatedAt: new Date(),
       };
 
-      mockRouteProgressCollection.findOne.mockResolvedValue(mockProgress);
+      mockLoopProgressCollection.findOne.mockResolvedValue(mockProgress);
 
       const result = await service.getCurrentProgress('global-session');
 
       expect(result).toEqual(mockProgress);
-      expect(mockRouteProgressCollection.findOne).toHaveBeenCalledWith({
+      expect(mockLoopProgressCollection.findOne).toHaveBeenCalledWith({
         sessionId: 'global-session',
       });
     });
 
     it('should create new progress if none exists', async () => {
-      mockRouteProgressCollection.findOne.mockResolvedValue(null);
-      mockRouteProgressCollection.insertOne.mockResolvedValue({
+      mockLoopProgressCollection.findOne.mockResolvedValue(null);
+      mockLoopProgressCollection.insertOne.mockResolvedValue({
         insertedId: 'new-id',
       });
 
@@ -56,7 +56,7 @@ describe('CheckpointProgressService', () => {
       expect(result.sessionId).toBe('global-session');
       expect(result.currentCheckpointOrder).toBe(1);
       expect(result.checkpointsReached).toEqual([]);
-      expect(mockRouteProgressCollection.insertOne).toHaveBeenCalled();
+      expect(mockLoopProgressCollection.insertOne).toHaveBeenCalled();
     });
   });
 
@@ -71,14 +71,14 @@ describe('CheckpointProgressService', () => {
         updatedAt: new Date(),
       };
 
-      mockRouteProgressCollection.findOne.mockResolvedValue(mockProgress);
-      mockRouteProgressCollection.updateOne.mockResolvedValue({
+      mockLoopProgressCollection.findOne.mockResolvedValue(mockProgress);
+      mockLoopProgressCollection.updateOne.mockResolvedValue({
         modifiedCount: 1,
       });
 
       await service.markCheckpointReached('global-session', 3);
 
-      expect(mockRouteProgressCollection.updateOne).toHaveBeenCalledWith(
+      expect(mockLoopProgressCollection.updateOne).toHaveBeenCalledWith(
         { sessionId: 'global-session' },
         expect.objectContaining({
           $set: expect.objectContaining({
@@ -109,7 +109,7 @@ describe('CheckpointProgressService', () => {
         getCheckpointByOrder: vi.fn().mockResolvedValue(mockCheckpoint),
       } as any;
 
-      mockRouteProgressCollection.findOne.mockResolvedValue({
+      mockLoopProgressCollection.findOne.mockResolvedValue({
         sessionId: 'global-session',
         currentCheckpointOrder: 1,
         checkpointsReached: [],

@@ -4,6 +4,7 @@ import type {
   CheckpointDocument,
   VoteHistoryDocument,
   RouteProgressDocument,
+  LoopProgressDocument,
   VoteStatisticsDocument,
 } from '../types/mongodb.js';
 
@@ -36,6 +37,10 @@ export class DatabaseService {
 
   get routeProgress(): Collection<RouteProgressDocument> {
     return this.getDb().collection<RouteProgressDocument>('route_progress');
+  }
+
+  get loopProgress(): Collection<LoopProgressDocument> {
+    return this.getDb().collection<LoopProgressDocument>('loop_progress');
   }
 
   get voteStatistics(): Collection<VoteStatisticsDocument> {

@@ -1,5 +1,5 @@
 import { FastifyInstance } from 'fastify';
-import type { RouteProgressDocument } from '../types/mongodb.js';
+import type { LoopProgressDocument } from '../types/mongodb.js';
 
 export class CheckpointProgressService {
   private fastify: FastifyInstance;
@@ -11,8 +11,8 @@ export class CheckpointProgressService {
   /**
    * Get current progress for a session, create if doesn't exist
    */
-  async getCurrentProgress(sessionId: string): Promise<RouteProgressDocument> {
-    const existing = await this.fastify.databaseService.routeProgress.findOne({
+  async getCurrentProgress(sessionId: string): Promise<LoopProgressDocument> {
+    const existing = await this.fastify.databaseService.loopProgress.findOne({
       sessionId,
     });
 
@@ -21,7 +21,7 @@ export class CheckpointProgressService {
     }
 
     // Create new progress document starting at checkpoint 1
-    const newProgress: RouteProgressDocument = {
+    const newProgress: LoopProgressDocument = {
       sessionId,
       currentCheckpointOrder: 1,
       checkpointsReached: [],
@@ -30,7 +30,7 @@ export class CheckpointProgressService {
       updatedAt: new Date(),
     };
 
-    const result = await this.fastify.databaseService.routeProgress.insertOne(
+    const result = await this.fastify.databaseService.loopProgress.insertOne(
       newProgress
     );
 
@@ -69,7 +69,7 @@ export class CheckpointProgressService {
     // Calculate next checkpoint (wrap around if at end)
     const nextCheckpointOrder = checkpointOrder + 1;
 
-    await this.fastify.databaseService.routeProgress.updateOne(
+    await this.fastify.databaseService.loopProgress.updateOne(
       { sessionId },
       {
         $set: {

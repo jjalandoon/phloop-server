@@ -76,8 +76,28 @@ export interface VoteHistoryDocument {
   createdAt: Date;
 }
 
-// Route progress document - tracks loop progress for a session
+// Route progress document - tracks the actual path with waypoints
 export interface RouteProgressDocument {
+  _id?: ObjectId;
+  sessionId: string;
+  startTime: Date;
+  lastUpdateTime: Date;
+  route: GeoJSONLineString; // Actual path traveled as LineString
+  waypoints: Array<{
+    panoId: string;
+    heading: number;
+    timestamp: Date;
+    coordinates: [number, number];
+  }>;
+  checkpointsReached: ObjectId[]; // Checkpoint IDs reached
+  currentCheckpoint?: ObjectId;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// Loop progress document - tracks loop progress for Philippines loop
+export interface LoopProgressDocument {
   _id?: ObjectId;
   sessionId: string; // "global-session" or per-user
   currentCheckpointOrder: number; // Which checkpoint they're heading to (1-35)
