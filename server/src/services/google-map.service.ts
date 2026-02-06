@@ -668,6 +668,38 @@ export class GoogleMapService {
     }
   }
 
+  /**
+   * Teleport to a specific panorama (for ferry checkpoints)
+   * @param panoId - Google Street View panorama ID
+   * @param heading - Direction to face (0-360 degrees)
+   */
+  async teleportToPanorama(panoId: string, heading: number): Promise<void> {
+    if (!this.page) {
+      throw new Error('Google Maps page not initialized');
+    }
+
+    await this.page.evaluate(
+      ({ panoId, heading }) => {
+        // @ts-expect-error - window is available in browser context
+        const url = new URL(window.location.href);
+        url.searchParams.set('pano', panoId);
+        url.searchParams.set('heading', heading.toString());
+        // @ts-expect-error - window is available in browser context
+        window.location.href = url.toString();
+      },
+      { panoId, heading }
+    );
+
+    // Wait for panorama to load
+    await this.page.waitForTimeout(2000);
+
+    // Update internal state
+    this.currentCoordinates = await this.extractCurrentCoordinates();
+
+    // Refresh directions after teleport
+    await this.setDirections();
+  }
+
   async terminate(): Promise<void> {
     if (this.browser) await this.browser.close();
   }
