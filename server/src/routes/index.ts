@@ -89,8 +89,10 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
         const currentDirections = await app.voteService.getChoices();
         if (currentDirections && currentDirections.length > 0) {
           const timerInfo = app.voteService.getTimerInfo();
+          const isDeadEnd = app.googleMapService.isDeadEnd();
           socket.emit('vote_cycle', {
             directions: currentDirections,
+            isDeadEnd,
             timestamp: new Date().toISOString(),
             timer: timerInfo,
           });

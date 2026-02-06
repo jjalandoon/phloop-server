@@ -4,7 +4,7 @@ export class VoteService {
   private fastify: FastifyInstance;
   private cycleTimer: NodeJS.Timeout | null = null;
   private cycleStartTime: number = 0;
-  private readonly cycleDuration: number = 7000; // 7 seconds in milliseconds
+  private readonly cycleDuration: number = 3000; // 7 seconds in milliseconds
 
   constructor(fastify: FastifyInstance) {
     this.fastify = fastify;
@@ -65,14 +65,18 @@ export class VoteService {
       const winnerPano = panoKeys[winner].replace('pano:', '');
 
       // Get current location before moving
-      const fromPanoData = await this.fastify.googleMapService.getCurrentPanoWithHeading();
-      const fromCoords = await this.fastify.googleMapService.extractCurrentCoordinates();
+      const fromPanoData =
+        await this.fastify.googleMapService.getCurrentPanoWithHeading();
+      const fromCoords =
+        await this.fastify.googleMapService.extractCurrentCoordinates();
 
       // moveDirection now waits for navigation to complete and returns the new pano
-      const { pano, heading } = await this.fastify.googleMapService.moveDirection(winnerPano);
+      const { pano, heading } =
+        await this.fastify.googleMapService.moveDirection(winnerPano);
 
       // Get new location after moving (extract actual coordinates from iframe)
-      const toCoords = await this.fastify.googleMapService.extractCurrentCoordinates();
+      const toCoords =
+        await this.fastify.googleMapService.extractCurrentCoordinates();
 
       this.fastify.log.info(
         { targetPano: winnerPano, newPano: pano, heading },
@@ -164,10 +168,11 @@ export class VoteService {
               // Use a default session ID for now (could be per-connection later)
               const sessionId = 'global-session';
 
-              const reachedCheckpoints = await this.fastify.checkpointProximityService.checkProximityToCheckpoints(
-                toCoordinates,
-                sessionId
-              );
+              const reachedCheckpoints =
+                await this.fastify.checkpointProximityService.checkProximityToCheckpoints(
+                  toCoordinates,
+                  sessionId
+                );
 
               // Emit checkpoint_reached event for each newly reached checkpoint
               for (const checkpoint of reachedCheckpoints) {
@@ -180,16 +185,26 @@ export class VoteService {
                 });
 
                 this.fastify.log.info(
-                  { checkpoint: checkpoint.name, order: checkpoint.order, distance: checkpoint.distance },
+                  {
+                    checkpoint: checkpoint.name,
+                    order: checkpoint.order,
+                    distance: checkpoint.distance,
+                  },
                   'Checkpoint reached - notified all clients'
                 );
               }
             } catch (error) {
-              this.fastify.log.error({ err: error }, 'Failed to check checkpoint proximity');
+              this.fastify.log.error(
+                { err: error },
+                'Failed to check checkpoint proximity'
+              );
             }
           }
         } catch (error) {
-          this.fastify.log.error({ error }, 'Failed to save vote history to MongoDB');
+          this.fastify.log.error(
+            { error },
+            'Failed to save vote history to MongoDB'
+          );
         }
       }
 
@@ -209,17 +224,20 @@ export class VoteService {
     // Record when THIS NEW cycle starts
     this.cycleStartTime = Date.now();
 
-    this.fastify.log.info({
-      cycleStartTime: new Date(this.cycleStartTime).toISOString(),
-      cycleDuration: this.cycleDuration,
-    }, 'Starting NEW vote cycle');
+    this.fastify.log.info(
+      {
+        cycleStartTime: new Date(this.cycleStartTime).toISOString(),
+        cycleDuration: this.cycleDuration,
+      },
+      'Starting NEW vote cycle'
+    );
 
     this.cycleTimer = setTimeout(async () => {
       try {
-        // Reset vote tracking for new cycle
-        this.resetVoteTracking();
-
         await this.determineWinner();
+
+        // Reset vote tracking AFTER determining winner (so totalVoters is accurate)
+        this.resetVoteTracking();
         await this.fastify.googleMapService.setDirections();
         const directions = await this.fastify.googleMapService.getDirections();
 
@@ -267,10 +285,12 @@ export class VoteService {
     directions: { pano: string; label: string; heading: number | null }[]
   ) {
     const timerInfo = this.getTimerInfo();
+    const isDeadEnd = this.fastify.googleMapService.isDeadEnd();
 
     // Include heading so clients can display arrows pointing in the direction
     this.fastify.io.emit('vote_cycle', {
       directions,
+      isDeadEnd,
       timestamp: new Date().toISOString(),
       timer: timerInfo,
     });
@@ -278,7 +298,11 @@ export class VoteService {
     // Log directions with headings and timer info
     this.fastify.log.info(
       {
-        directions: directions.map(d => ({ pano: d.pano, heading: d.heading, label: d.label })),
+        directions: directions.map((d) => ({
+          pano: d.pano,
+          heading: d.heading,
+          label: d.label,
+        })),
         clientCount: this.fastify.io.sockets.sockets.size,
         timer: {
           startTime: new Date(timerInfo.startTime).toISOString(),
@@ -349,10 +373,42 @@ export class VoteService {
       `Vote cast for pano: ${pano}. Total voted: ${this.fastify.votedClients.size}`
     );
 
+    // Broadcast updated vote counts to all clients
+    await this.broadcastVoteCounts();
+
     return {
       success: true,
       message: 'Vote recorded successfully',
     };
+  }
+
+  async broadcastVoteCounts() {
+    const choices = await this.getChoices();
+    const panoKeys = choices.map((el) => `pano:${el.pano}`);
+    const voteValues = (await this.fastify.redis.mget(panoKeys)).map((el) =>
+      el ? parseInt(el, 10) : 0
+    );
+
+    // Build vote counts object: panoId -> count
+    const voteCounts: Record<string, number> = {};
+    for (let i = 0; i < choices.length; i++) {
+      voteCounts[choices[i].pano] = voteValues[i];
+    }
+
+    // Calculate total votes
+    const totalVotes = voteValues.reduce((sum, v) => sum + v, 0);
+
+    this.fastify.io.emit('vote_counts', {
+      counts: voteCounts,
+      totalVotes,
+      totalVoters: this.fastify.votedClients.size,
+      timestamp: new Date().toISOString(),
+    });
+
+    this.fastify.log.info(
+      { voteCounts, totalVotes, totalVoters: this.fastify.votedClients.size },
+      'Broadcast vote counts to all clients'
+    );
   }
 }
 

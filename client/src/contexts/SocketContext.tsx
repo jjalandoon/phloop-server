@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { io, Socket } from 'socket.io-client';
-import type { VoteHistoryFeature, VoteHistoryFeatureCollection, GeoJSONFeatureCollection, GeoJSONPoint } from '../types/geojson';
+import type { VoteHistoryFeature, VoteHistoryFeatureCollection, GeoJSONFeatureCollection } from '../types/geojson';
 
 type ConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'error';
 
@@ -15,6 +15,7 @@ interface ServerToClientEvents {
   }) => void;
   vote_cycle: (data: {
     directions: { pano: string; label: string; heading: number | null }[];
+    isDeadEnd: boolean;
     timestamp: string;
     timer: {
       startTime: number;
@@ -55,6 +56,12 @@ interface ServerToClientEvents {
     name: string;
     timestamp: string;
     distance: number;
+  }) => void;
+  vote_counts: (data: {
+    counts: Record<string, number>;
+    totalVotes: number;
+    totalVoters: number;
+    timestamp: string;
   }) => void;
 }
 

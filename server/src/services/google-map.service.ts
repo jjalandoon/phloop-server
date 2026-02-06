@@ -22,6 +22,7 @@ export class GoogleMapService {
   private directions: Direction[] = [];
   private config: GoogleMapServiceConfig;
   private currentCoordinates: { lat: string; lng: string } = { lat: '0', lng: '0' };
+  private _isDeadEnd: boolean = false;
 
   constructor(config: GoogleMapServiceConfig) {
     this.config = config;
@@ -29,6 +30,22 @@ export class GoogleMapService {
 
   getCurrentCoordinates(): { lat: string; lng: string } {
     return this.currentCoordinates;
+  }
+
+  /**
+   * Check if a direction is pointing "back" (behind the viewer)
+   * Back direction is around 180° (±45° tolerance)
+   */
+  private isBackDirection(heading: number | null): boolean {
+    if (heading === null) return false;
+    return heading > 135 && heading < 225;
+  }
+
+  /**
+   * Returns true if current location is a dead end (only back direction available)
+   */
+  isDeadEnd(): boolean {
+    return this._isDeadEnd;
   }
 
   /**
@@ -306,6 +323,19 @@ export class GoogleMapService {
           heading: d.heading,
         }))
       );
+
+      // Filter out "back" directions (heading around 180°)
+      const forwardDirections = this.directions.filter(d => !this.isBackDirection(d.heading));
+
+      // Detect dead end: only back direction(s) available
+      this._isDeadEnd = forwardDirections.length === 0 && this.directions.length > 0;
+
+      if (this._isDeadEnd) {
+        console.log('Dead end detected - keeping back direction as only option');
+      } else if (forwardDirections.length < this.directions.length) {
+        console.log(`Filtered out ${this.directions.length - forwardDirections.length} back direction(s), keeping ${forwardDirections.length} forward direction(s)`);
+        this.directions = forwardDirections;
+      }
     } catch (error) {
       console.error('Failed to set directions:', error);
       throw new Error(

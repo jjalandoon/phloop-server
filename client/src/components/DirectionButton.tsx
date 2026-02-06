@@ -22,10 +22,10 @@ export default function DirectionButton({ direction, isVoted, disabled, onVote }
         w-20 h-20 rounded-full
         transition-all duration-300 transform
         ${isVoted
-          ? 'bg-sunset-orange text-white shadow-lg shadow-sunset-orange/50 scale-110'
-          : 'bg-warm-sand/20 text-warm-sand border-2 border-tropical-teal hover:bg-tropical-teal/30 hover:scale-110'
+          ? 'bg-gradient-to-br from-sunset-orange to-golden-yellow text-white shadow-tropical border-2 border-sunset-orange scale-110'
+          : 'bg-warm-sand/90 text-ocean-blue border-3 border-tropical-teal hover:bg-tropical-teal/50 hover:text-white hover:scale-110'
         }
-        ${disabled && !isVoted ? 'opacity-50 cursor-not-allowed' : 'hover:shadow-xl animate-float-gentle'}
+        ${disabled && !isVoted ? 'opacity-50 cursor-not-allowed' : 'hover:shadow-xl animate-bounce-gentle'}
       `}
     >
       {/* Arrow SVG that rotates based on heading */}

@@ -16,6 +16,7 @@ export interface ServerToClientEvents {
   }) => void;
   vote_cycle: (data: {
     directions: { pano: string; label: string; heading: number | null }[];
+    isDeadEnd: boolean;
     timestamp: string;
     timer: {
       startTime: number;
@@ -73,6 +74,12 @@ export interface ServerToClientEvents {
     name: string;
     timestamp: string;
     distance: number;
+  }) => void;
+  vote_counts: (data: {
+    counts: Record<string, number>;
+    totalVotes: number;
+    totalVoters: number;
+    timestamp: string;
   }) => void;
 }
 

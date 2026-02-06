@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useSocketContext } from '../contexts/SocketContext';
 
 interface Position {
@@ -20,6 +20,13 @@ export function useCurrentPosition() {
   const [currentPosition, setCurrentPosition] = useState<Position | null>(null);
   const [previousPosition, setPreviousPosition] = useState<Position | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const previousPositionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isLoadingRef = useRef(isLoading);
+
+  // Keep ref in sync with state
+  useEffect(() => {
+    isLoadingRef.current = isLoading;
+  }, [isLoading]);
 
   useEffect(() => {
     if (!socket) return;
@@ -37,8 +44,13 @@ export function useCurrentPosition() {
         if (current) {
           setPreviousPosition(current);
 
+          // Clear any existing timeout before setting a new one
+          if (previousPositionTimeoutRef.current) {
+            clearTimeout(previousPositionTimeoutRef.current);
+          }
+
           // Clear previous position after animation completes (1.5s)
-          setTimeout(() => {
+          previousPositionTimeoutRef.current = setTimeout(() => {
             setPreviousPosition(null);
           }, 1500);
         }
@@ -58,8 +70,8 @@ export function useCurrentPosition() {
     socket.on('current_position_update', handlePositionUpdate);
 
     // Timeout: If no position received after 3 seconds, mark as loaded
-    const timeout = setTimeout(() => {
-      if (isLoading) {
+    const initialLoadTimeout = setTimeout(() => {
+      if (isLoadingRef.current) {
         console.log('📍 No initial position received');
         setIsLoading(false);
       }
@@ -67,10 +79,13 @@ export function useCurrentPosition() {
 
     // Cleanup
     return () => {
-      clearTimeout(timeout);
+      clearTimeout(initialLoadTimeout);
+      if (previousPositionTimeoutRef.current) {
+        clearTimeout(previousPositionTimeoutRef.current);
+      }
       socket.off('current_position_update', handlePositionUpdate);
     };
-  }, [socket, isLoading]);
+  }, [socket]);
 
   return {
     currentPosition,

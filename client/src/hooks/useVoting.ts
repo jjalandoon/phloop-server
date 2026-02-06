@@ -1,4 +1,4 @@
-import { useReducer, useCallback, useEffect } from 'react';
+import { useReducer, useCallback, useEffect, useRef } from 'react';
 import { useSocketContext } from '../contexts/SocketContext';
 
 interface Direction {
@@ -16,6 +16,7 @@ interface TimerInfo {
 
 interface VotingState {
   directions: Direction[];
+  isDeadEnd: boolean;
   votedPano: string | null;
   cycleTimestamp: string | null;
   timerInfo: TimerInfo | null;
@@ -26,13 +27,14 @@ interface VotingState {
 }
 
 type VotingAction =
-  | { type: 'SET_DIRECTIONS'; payload: { directions: Direction[]; timestamp: string; timer: TimerInfo } }
+  | { type: 'SET_DIRECTIONS'; payload: { directions: Direction[]; isDeadEnd: boolean; timestamp: string; timer: TimerInfo } }
   | { type: 'SET_VOTED_PANO'; payload: string | null }
   | { type: 'SET_FEEDBACK'; payload: { type: 'success' | 'error'; message: string } | null }
   | { type: 'CLEAR_FEEDBACK' };
 
 const initialVotingState: VotingState = {
   directions: [],
+  isDeadEnd: false,
   votedPano: null,
   cycleTimestamp: null,
   timerInfo: null,
@@ -45,6 +47,7 @@ function votingReducer(state: VotingState, action: VotingAction): VotingState {
       return {
         ...state,
         directions: action.payload.directions,
+        isDeadEnd: action.payload.isDeadEnd,
         cycleTimestamp: action.payload.timestamp,
         timerInfo: action.payload.timer,
         votedPano: null, // Reset voted status on new cycle
@@ -63,6 +66,7 @@ function votingReducer(state: VotingState, action: VotingAction): VotingState {
 export function useVoting() {
   const [state, dispatch] = useReducer(votingReducer, initialVotingState);
   const { socket, status, reconnect } = useSocketContext();
+  const feedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!socket) {
@@ -74,6 +78,7 @@ export function useVoting() {
 
     const handleVoteCycle = (data: {
       directions: Direction[];
+      isDeadEnd?: boolean;
       timestamp: string;
       timer: TimerInfo;
     }) => {
@@ -90,6 +95,7 @@ export function useVoting() {
         type: 'SET_DIRECTIONS',
         payload: {
           directions: data.directions,
+          isDeadEnd: data.isDeadEnd ?? false,
           timestamp: data.timestamp,
           timer: data.timer,
         },
@@ -103,7 +109,10 @@ export function useVoting() {
         type: 'SET_FEEDBACK',
         payload: { type: 'success', message: data.message },
       });
-      setTimeout(() => dispatch({ type: 'CLEAR_FEEDBACK' }), 3000);
+      if (feedbackTimeoutRef.current) {
+        clearTimeout(feedbackTimeoutRef.current);
+      }
+      feedbackTimeoutRef.current = setTimeout(() => dispatch({ type: 'CLEAR_FEEDBACK' }), 3000);
     };
 
     const handleVoteError = (data: { message: string; pano?: string }) => {
@@ -113,7 +122,10 @@ export function useVoting() {
         payload: { type: 'error', message: data.message },
       });
       dispatch({ type: 'SET_VOTED_PANO', payload: null });
-      setTimeout(() => dispatch({ type: 'CLEAR_FEEDBACK' }), 3000);
+      if (feedbackTimeoutRef.current) {
+        clearTimeout(feedbackTimeoutRef.current);
+      }
+      feedbackTimeoutRef.current = setTimeout(() => dispatch({ type: 'CLEAR_FEEDBACK' }), 3000);
     };
 
     socket.on('vote_cycle', handleVoteCycle);
@@ -126,6 +138,9 @@ export function useVoting() {
       socket.off('vote_cycle', handleVoteCycle);
       socket.off('vote_success', handleVoteSuccess);
       socket.off('vote_error', handleVoteError);
+      if (feedbackTimeoutRef.current) {
+        clearTimeout(feedbackTimeoutRef.current);
+      }
       console.log('🔇 Voting event listeners removed');
     };
   }, [socket]);
@@ -143,6 +158,7 @@ export function useVoting() {
 
   return {
     directions: state.directions,
+    isDeadEnd: state.isDeadEnd,
     votedPano: state.votedPano,
     cycleTimestamp: state.cycleTimestamp,
     timerInfo: state.timerInfo,

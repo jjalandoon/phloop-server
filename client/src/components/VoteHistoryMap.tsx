@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
 import { useVoteHistory } from '../hooks/useVoteHistory';
 import { useCheckpoints } from '../hooks/useCheckpoints';
 import { useCurrentPosition } from '../hooks/useCurrentPosition';
 import type { GeoJSONPoint, GeoJSONLineString } from '../types/geojson';
+import Card from './retroui/Card';
+import { Button } from './retroui/Button';
 
-export default function VoteHistoryMap() {
+interface VoteHistoryMapProps {
+  embedded?: boolean;
+}
+
+export default function VoteHistoryMap({ embedded = false }: VoteHistoryMapProps) {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
-  const { history, isLoading } = useVoteHistory();
+  const { history } = useVoteHistory();
   const { checkpoints, completedIds, nextCheckpoint } = useCheckpoints();
   const { currentPosition, previousPosition } = useCurrentPosition();
   const [isMapExpanded, setIsMapExpanded] = useState(false);
@@ -17,36 +22,20 @@ export default function VoteHistoryMap() {
 
   // Initialize map
   useEffect(() => {
-    if (!mapContainer.current || map.current) return;
+    if (!mapContainer.current) return;
+
+    // Clean up existing map if present
+    if (map.current) {
+      map.current.remove();
+      map.current = null;
+      setIsMapReady(false);
+    }
 
     console.log('🗺️ Initializing MapLibre map');
 
     map.current = new maplibregl.Map({
       container: mapContainer.current,
-      style: {
-        version: 8,
-        sources: {
-          'osm-tiles': {
-            type: 'raster',
-            tiles: [
-              'https://a.tile.openstreetmap.org/{z}/{x}/{y}.png',
-              'https://b.tile.openstreetmap.org/{z}/{x}/{y}.png',
-              'https://c.tile.openstreetmap.org/{z}/{x}/{y}.png',
-            ],
-            tileSize: 256,
-            attribution: '© OpenStreetMap contributors',
-          },
-        },
-        layers: [
-          {
-            id: 'osm-tiles-layer',
-            type: 'raster',
-            source: 'osm-tiles',
-            minzoom: 0,
-            maxzoom: 19,
-          },
-        ],
-      },
+      style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
       center: [121.0, 14.5], // Center on Philippines
       zoom: 5.5,
       attributionControl: false,
@@ -75,25 +64,30 @@ export default function VoteHistoryMap() {
           type: 'FeatureCollection',
           features: [],
         },
+        tolerance: 0, // Disable simplification to keep line visible at all zoom levels
       });
 
-      // Add line layer for vote paths (thick red line)
+      // Add line layer for vote paths (thick solid red line for GPS-style visibility)
       map.current.addLayer({
         id: 'vote-path-line',
         type: 'line',
         source: 'vote-history',
+        minzoom: 0,
+        maxzoom: 24,
         paint: {
           'line-color': '#EF4444', // Red
+          // Scale line width based on zoom: thick when zoomed out, thinner when zoomed in
           'line-width': [
             'interpolate',
-            ['exponential', 1.5],
+            ['linear'],
             ['zoom'],
-            5, 3,    // At zoom 5, width is 3px
-            10, 5,   // At zoom 10, width is 5px
-            15, 7,   // At zoom 15, width is 7px
-            20, 10   // At zoom 20, width is 10px
+            0, 4,    // At zoom 0, 4px wide
+            5, 6,    // At zoom 5, 6px wide
+            10, 8,   // At zoom 10, 8px wide
+            15, 10,  // At zoom 15, 10px wide
+            20, 12   // At zoom 20, 12px wide
           ],
-          'line-opacity': 0.8,
+          'line-opacity': 1.0, // Full opacity for better visibility
         },
         layout: {
           'line-cap': 'round',
@@ -212,7 +206,7 @@ export default function VoteHistoryMap() {
       map.current = null;
       setIsMapReady(false);
     };
-  }, []);
+  }, [isMapExpanded]); // Re-initialize when switching modes
 
   // Update map data when history changes
   useEffect(() => {
@@ -299,6 +293,8 @@ export default function VoteHistoryMap() {
   useEffect(() => {
     if (!map.current || !isMapReady || !currentPosition) return;
 
+    console.log('📍 Updating current position on map:', currentPosition);
+
     const source = map.current.getSource('current-position') as maplibregl.GeoJSONSource;
     if (source) {
       source.setData({
@@ -329,16 +325,143 @@ export default function VoteHistoryMap() {
         // Just center without animation on first position
         map.current.setCenter(currentPosition.coordinates);
       }
+    } else {
+      console.warn('⚠️ Current position source not found on map');
     }
-  }, [currentPosition, previousPosition, isMapReady]);
+  }, [currentPosition, previousPosition, isMapReady, isMapExpanded]);
+
+  // Resize map when expanded state changes
+  useEffect(() => {
+    if (!map.current || !isMapReady) return;
+    // Give the DOM time to update before resizing
+    const timer = setTimeout(() => {
+      map.current?.resize();
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [isMapExpanded, isMapReady]);
 
   const toggleMapSize = () => {
     setIsMapExpanded(!isMapExpanded);
   };
 
+  // Embedded mode with phone mockup frame
+  if (embedded) {
+    const portraitWidth = 220;
+    const portraitHeight = 476;
+
+    return (
+      <>
+        {/* Expanded view - square map */}
+        <div
+          className={`fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-[#1e2a35] border-2 border-white shadow-[4px_4px_0px_rgba(0,0,0,0.7)] transition-all duration-700 ${
+            isMapExpanded ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+          }`}
+          style={{
+            width: '450px',
+            height: '450px',
+          }}
+        >
+          {/* Map container - only when expanded */}
+          {isMapExpanded && <div ref={mapContainer} className="w-full h-full" />}
+
+          {/* Minimize control */}
+          <div className="absolute top-3 right-3 z-10">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={toggleMapSize}
+              className="bg-[#1e2a35] border-white/60 text-white"
+              title="Minimize map"
+            >
+              <svg
+                className="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25"
+                />
+              </svg>
+            </Button>
+          </div>
+        </div>
+
+        {/* Minimized view - phone mockup */}
+        <div
+          className={`fixed bottom-5 left-5 z-30 transition-all duration-700 ${
+            isMapExpanded ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+          }`}
+          style={{
+            width: `${portraitWidth}px`,
+            height: `${portraitHeight}px`,
+          }}
+        >
+          {/* Phone frame container */}
+          <div className="relative w-full h-full bg-[#2C2C2E] rounded-[42px] shadow-[0_20px_50px_rgba(0,0,0,0.5)] p-2">
+            {/* Side buttons */}
+            <div className="absolute left-0 top-[100px] w-0.5 h-6 bg-[#2C2C2E] rounded-r-sm border-l border-[#1C1C1E]" />
+            <div className="absolute left-0 top-[132px] w-0.5 h-6 bg-[#2C2C2E] rounded-r-sm border-l border-[#1C1C1E]" />
+            <div className="absolute left-0 top-[164px] w-0.5 h-6 bg-[#2C2C2E] rounded-r-sm border-l border-[#1C1C1E]" />
+            <div className="absolute right-0 top-[140px] w-0.5 h-12 bg-[#2C2C2E] rounded-l-sm border-r border-[#1C1C1E]" />
+
+            {/* Screen bezel with notch */}
+            <div className="relative w-full h-full bg-black rounded-[32px] overflow-hidden">
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-24 h-6 bg-black rounded-b-2xl z-20" />
+
+              {/* Screen content area */}
+              <div className="relative w-full h-full overflow-hidden rounded-[32px]">
+                {/* Map container - only when minimized */}
+                {!isMapExpanded && (
+                  <div
+                    ref={mapContainer}
+                    className="w-full h-full"
+                    style={{
+                      transform: 'scale(1.3)',
+                      transformOrigin: 'center center',
+                    }}
+                  />
+                )}
+
+                {/* Expand control */}
+                <div className="absolute top-8 right-2 z-10">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={toggleMapSize}
+                    className="rounded-full bg-[#2C2C2E]/80 backdrop-blur-sm border-[#1C1C1E] text-white hover:bg-[#2C2C2E] hover:text-white h-8 w-8 p-0 flex items-center justify-center"
+                    title="Enter fullscreen"
+                  >
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5v-4m0 4h-4m4 0l-5-5"
+                      />
+                    </svg>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  // Standalone mode
   return (
     <div
-      className={`absolute transition-all duration-300 bg-white rounded-lg shadow-lg overflow-hidden ${
+      className={`absolute transition-all duration-300 bg-[#1e2a35] overflow-hidden border-2 border-white shadow-[4px_4px_0px_rgba(0,0,0,0.7)] ${
         isMapExpanded
           ? 'top-4 left-4 right-4 bottom-4 z-50'
           : 'bottom-4 right-4 w-80 h-60 z-10'
@@ -347,11 +470,13 @@ export default function VoteHistoryMap() {
       {/* Map container */}
       <div ref={mapContainer} className="w-full h-full" />
 
-      {/* Clean controls - minimal overlay */}
-      <div className="absolute top-4 right-4 z-10">
-        <button
+      {/* Expand / minimize control */}
+      <div className="absolute top-3 right-3 z-10">
+        <Button
+          variant="outline"
+          size="icon"
           onClick={toggleMapSize}
-          className="bg-white/90 backdrop-blur-sm hover:bg-white text-gray-800 p-3 rounded-xl shadow-lg transition-all hover:scale-105"
+          className="bg-[#1e2a35] border-white/60 text-white"
           title={isMapExpanded ? 'Minimize map' : 'Expand map'}
         >
           {isMapExpanded ? (
@@ -383,10 +508,8 @@ export default function VoteHistoryMap() {
               />
             </svg>
           )}
-        </button>
+        </Button>
       </div>
-
-
     </div>
   );
 }
