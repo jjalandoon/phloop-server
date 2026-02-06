@@ -12,7 +12,9 @@
     "format": "prettier --write \"src/**/*.ts\"",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
-    "seed:checkpoints": "node dist/scripts/seed-checkpoints.js"
+    "seed:checkpoints": "node dist/scripts/seed-checkpoints.js",
+    "seed:philippines-loop": "node dist/scripts/seed-philippines-loop.js",
+    "verify:checkpoints": "node dist/scripts/verify-checkpoints.js"
   },
   "keywords": [
     "fastify",
