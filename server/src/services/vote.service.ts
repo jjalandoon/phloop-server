@@ -4,7 +4,7 @@ export class VoteService {
   private fastify: FastifyInstance;
   private cycleTimer: NodeJS.Timeout | null = null;
   private cycleStartTime: number = 0;
-  private readonly cycleDuration: number = 3000; // 7 seconds in milliseconds
+  private readonly cycleDuration: number = 7000; // 7 seconds in milliseconds
 
   constructor(fastify: FastifyInstance) {
     this.fastify = fastify;
