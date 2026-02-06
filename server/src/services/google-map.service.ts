@@ -98,6 +98,7 @@ export class GoogleMapService {
             });
           } else {
             // Load Google Maps API dynamically
+            // @ts-expect-error - document is available in browser context (Puppeteer page.evaluate)
             const script = document.createElement('script');
             script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}`;
             script.onload = () => {
@@ -117,6 +118,7 @@ export class GoogleMapService {
               });
             };
             script.onerror = () => reject(new Error('Failed to load Google Maps API'));
+            // @ts-expect-error - document is available in browser context (Puppeteer page.evaluate)
             document.head.appendChild(script);
           }
         });
@@ -696,6 +698,41 @@ export class GoogleMapService {
         `Failed to load coordinates: ${error instanceof Error ? error.message : 'Unknown error'}`
       );
     }
+  }
+
+  /**
+   * Teleport to a specific panorama (for ferry checkpoints)
+   * @param panoId - Google Street View panorama ID
+   * @param heading - Direction to face (0-360 degrees)
+   */
+  async teleportToPanorama(panoId: string, heading: number): Promise<void> {
+    if (!this.page) {
+      throw new Error('Google Maps page not initialized');
+    }
+
+    await this.page.evaluate(
+      ({ panoId, heading }) => {
+        // @ts-expect-error - window is available in browser context
+        const url = new URL(window.location.href);
+        url.searchParams.set('pano', panoId);
+        url.searchParams.set('heading', heading.toString());
+        // @ts-expect-error - window is available in browser context
+        window.location.href = url.toString();
+      },
+      { panoId, heading }
+    );
+
+    // Wait for panorama to load
+    await this.page.waitForNetworkIdle({ timeout: 2000 }).catch(() => {
+      // Fallback if waitForNetworkIdle times out
+    });
+    await new Promise(resolve => setTimeout(resolve, 2000));
+
+    // Update internal state
+    this.currentCoordinates = await this.extractCurrentCoordinates();
+
+    // Refresh directions after teleport
+    await this.setDirections();
   }
 
   async terminate(): Promise<void> {

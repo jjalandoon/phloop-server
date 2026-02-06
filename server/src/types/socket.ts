@@ -1,6 +1,49 @@
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import type { GeoJSONFeature, GeoJSONFeatureCollection } from './geojson.js';
 
+// Event type interfaces
+export interface FerryTeleportEvent {
+  from: {
+    checkpointName: string;
+    order: number;
+    coordinates: [number, number];
+  };
+  to: {
+    checkpointName: string;
+    order: number;
+    coordinates: [number, number];
+    panoId: string;
+    heading: number;
+  };
+  journeyDescription: string;
+  timestamp: string;
+}
+
+export interface CheckpointProgressEvent {
+  currentCheckpoint: number; // Order of next checkpoint (1-35)
+  totalCheckpoints: number; // 35
+  checkpointsReached: number[]; // Array of completed orders
+  distanceToNext: number; // Meters to next checkpoint
+  nextCheckpointName: string;
+  nextCheckpointType: 'landmark' | 'ferry';
+  loopProgress: number; // Percentage (0-100)
+}
+
+export interface CheckpointReachedEvent {
+  checkpointId: string;
+  order: number;
+  name: string;
+  type: 'landmark' | 'ferry'; // NEW
+  timestamp: string;
+  distance: number;
+
+  // If ferry checkpoint
+  ferryDestination?: {
+    destinationName: string;
+    nextCheckpointOrder: number;
+  };
+}
+
 // Events sent from server to client
 export interface ServerToClientEvents {
   connected: (data: { message: string }) => void;
@@ -68,13 +111,9 @@ export interface ServerToClientEvents {
     heading: number;
     timestamp: string;
   }) => void;
-  checkpoint_reached: (data: {
-    checkpointId: string;
-    order: number;
-    name: string;
-    timestamp: string;
-    distance: number;
-  }) => void;
+  checkpoint_reached: (data: CheckpointReachedEvent) => void;
+  ferry_teleport: (data: FerryTeleportEvent) => void;
+  checkpoint_progress: (data: CheckpointProgressEvent) => void;
   vote_counts: (data: {
     counts: Record<string, number>;
     totalVotes: number;

@@ -46,6 +46,8 @@ export class CheckpointService {
     order: number;
     panoId?: string;
     region?: string;
+    type: 'landmark' | 'ferry';
+    ferryDestination?: CheckpointDocument['ferryDestination'];
     metadata?: CheckpointDocument['metadata'];
   }>> {
     const checkpoints = await this.getActiveCheckpoints();
@@ -61,6 +63,10 @@ export class CheckpointService {
           order: checkpoint.order,
           panoId: checkpoint.panoId,
           region: checkpoint.region,
+          type: checkpoint.type,
+          ...(checkpoint.type === 'ferry' && checkpoint.ferryDestination
+            ? { ferryDestination: checkpoint.ferryDestination }
+            : {}),
           metadata: checkpoint.metadata,
         },
       })),

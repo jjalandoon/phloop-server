@@ -1,4 +1,5 @@
 import { FastifyInstance } from 'fastify/types/instance';
+import type { CheckpointDocument } from '../types/mongodb.js';
 
 export class VoteService {
   private fastify: FastifyInstance;
@@ -180,6 +181,7 @@ export class VoteService {
                   checkpointId: checkpoint.checkpointId.toString(),
                   order: checkpoint.order,
                   name: checkpoint.name,
+                  type: checkpoint.type,
                   timestamp: cycleEndTime.toISOString(),
                   distance: checkpoint.distance,
                 });
@@ -192,6 +194,19 @@ export class VoteService {
                   },
                   'Checkpoint reached - notified all clients'
                 );
+
+                // Handle ferry teleportation if this is a ferry checkpoint
+                if (checkpoint.type === 'ferry') {
+                  // Fetch full checkpoint document to get ferryDestination data
+                  const ferryCheckpoint =
+                    await this.fastify.checkpointService.getCheckpointByOrder(
+                      checkpoint.order
+                    );
+
+                  if (ferryCheckpoint) {
+                    await this.handleFerryTeleport(ferryCheckpoint);
+                  }
+                }
               }
             } catch (error) {
               this.fastify.log.error(
@@ -213,6 +228,87 @@ export class VoteService {
     } catch (error) {
       this.fastify.log.error({ error }, 'Failed to move to winning direction');
     }
+  }
+
+  /**
+   * Handle ferry teleportation to next island
+   */
+  private async handleFerryTeleport(
+    ferryCheckpoint: CheckpointDocument
+  ): Promise<void> {
+    if (!ferryCheckpoint.ferryDestination) {
+      this.fastify.log.error(
+        { checkpoint: ferryCheckpoint.name },
+        'Ferry checkpoint missing ferryDestination data'
+      );
+      return;
+    }
+
+    // Get destination checkpoint
+    const destination = await this.fastify.checkpointService.getCheckpointByOrder(
+      ferryCheckpoint.ferryDestination.nextCheckpointOrder
+    );
+
+    if (!destination) {
+      this.fastify.log.error(
+        { order: ferryCheckpoint.ferryDestination.nextCheckpointOrder },
+        'Destination checkpoint not found'
+      );
+      return;
+    }
+
+    // Use verified panoId if available, otherwise use regular panoId
+    const destPanoId =
+      destination.metadata?.verifiedPanoId || destination.panoId;
+
+    if (!destPanoId) {
+      this.fastify.log.error(
+        { checkpoint: destination.name },
+        'Destination checkpoint missing panoId'
+      );
+      return;
+    }
+
+    this.fastify.log.info(
+      {
+        from: ferryCheckpoint.name,
+        to: destination.name,
+        journey: ferryCheckpoint.ferryDestination.journeyDescription,
+      },
+      'Ferry teleport initiated'
+    );
+
+    // Teleport to destination
+    await this.fastify.googleMapService.teleportToPanorama(
+      destPanoId,
+      destination.heading || 0
+    );
+
+    // Emit ferry teleport event
+    this.fastify.io.emit('ferry_teleport', {
+      from: {
+        checkpointName: ferryCheckpoint.name,
+        order: ferryCheckpoint.order,
+        coordinates: ferryCheckpoint.location.coordinates as [number, number],
+      },
+      to: {
+        checkpointName: destination.name,
+        order: destination.order,
+        coordinates: destination.location.coordinates as [number, number],
+        panoId: destPanoId,
+        heading: destination.heading || 0,
+      },
+      journeyDescription: ferryCheckpoint.ferryDestination.journeyDescription,
+      timestamp: new Date().toISOString(),
+    });
+
+    this.fastify.log.info(
+      {
+        from: ferryCheckpoint.name,
+        to: destination.name,
+      },
+      'Ferry teleport completed'
+    );
   }
 
   startCycle() {
